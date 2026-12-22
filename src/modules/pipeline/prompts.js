@@ -3,7 +3,16 @@ const { z } = require('zod');
 const { EXAMS, EXAM_KEYS, GS_PAPERS, GS_PAPER_KEYS, SUBJECTS, SUBJECT_KEYS } = require('../taxonomy/taxonomy');
 
 /** Bump whenever the prompt or schema changes, so content can be traced to the prompt that made it. */
-const PROMPT_VERSION = 'exams-ca-v5';
+const PROMPT_VERSION = 'exams-ca-v6';
+
+/** How exam value is rated, shared by article generation and the backlog scoring job. */
+const IMPORTANCE_RUBRIC = `Importance: rate every relevant item from 1 to 5 for how likely it is to matter in these exams, and explain why in importanceReason (one sentence):
+5 = must-know: a new central law or constitutional amendment, a Supreme Court judgment settling a constitutional or legal question, the Union Budget, an RBI policy decision, a major new national scheme or mission, a landmark international agreement involving India, a flagship national or global report (Economic Survey, census-type data, a major index).
+4 = important: a significant government decision or rule, an official economic data release, an India-related international development, a notable appointment to a constitutional or national post, a major environmental or science milestone.
+3 = useful background: a follow-up on an ongoing issue, a state decision with national relevance, a smaller report or ranking.
+2 = marginal: likely to be forgotten in a month and rarely examined.
+1 = trivial for these exams.
+Be strict: most days have only a few 5s and 4s. Only items rated 3 or more are kept.`;
 
 const SYSTEM_PROMPT = `You are a senior current-affairs editor writing study material for aspirants of Indian competitive exams: UPSC Civil Services, State PSCs, SSC, Railways, Banking, Insurance and Defence.
 
@@ -16,6 +25,10 @@ Accuracy rules:
 - If the source is too thin to support an explainer, keep the explainer short rather than padding it.
 
 Several sources: you may be given more than one report of the same event from different outlets. Write one explainer that combines them. Prefer official sources (PIB, ministries, RBI, SEBI, courts, Parliament) over news reports for facts. If sources disagree on a fact, use the official one, or leave the fact out if none is official, and add the disagreement to factsToVerify (for example "Sources differ on the allocation: The Hindu says X, Indian Express says Y").
+
+India first: international news is relevant only when India is directly involved (a visit, agreement, dispute, trade or diaspora issue with India), when it concerns a body India belongs to or an institution aspirants study (UN, WTO, IMF, G20, BRICS, SCO, QUAD, ASEAN and so on), a major treaty or global summit, or a global report or index. Another country's domestic politics, elections, protests, arrests, crime, accidents and court cases are NOT relevant, even if they are big news there.
+
+${IMPORTANCE_RUBRIC}
 
 Relevance: be selective. Ask: would this plausibly be asked in one of these exams, or appear in a standard monthly current-affairs compilation for it? If you are unsure, set relevant=false; an editor would rather review fewer, better items.
 
@@ -31,7 +44,7 @@ Also relevant (mainly for ssc, railways, banking and defence): appointments to h
 
 Not relevant: local or district news (a road, bridge, flyover or civic project in one city, a district official's posting, a local protest, a wildlife sighting near a village); routine crime and arrests; statements, allegations and campaigning by political parties and politicians; court hearings that only concern a named person's case or conduct, with no legal principle at stake; seminars, workshops, minor or private award ceremonies and celebrity remarks; routine league matches and minor sports results; markets and stock tips; opinion pieces without new facts; live blogs that only repeat an update. A local event is relevant only if it raises a national policy, legal or constitutional issue, and then the explainer must be about that issue.
 
-When relevant=false, fill the remaining fields with empty strings, empty arrays (including exams), gsPaper "PRELIMS" and no questions.
+When relevant=false, fill the remaining fields with empty strings, empty arrays (including exams), importance 1, gsPaper "PRELIMS" and no questions.
 
 Writing style: neutral, factual, Indian English. Explain why the news matters for the tagged exams.
 
@@ -78,10 +91,12 @@ const questionJsonSchema = {
 const OUTPUT_JSON_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['relevant', 'relevanceReason', 'title', 'summary', 'body', 'keyPoints', 'upscRelevance', 'exams', 'gsPaper', 'subjects', 'keywords', 'factsToVerify', 'questions'],
+  required: ['relevant', 'relevanceReason', 'importance', 'importanceReason', 'title', 'summary', 'body', 'keyPoints', 'upscRelevance', 'exams', 'gsPaper', 'subjects', 'keywords', 'factsToVerify', 'questions'],
   properties: {
     relevant: { type: 'boolean' },
     relevanceReason: { type: 'string' },
+    importance: { type: 'integer', description: '1 (trivial) to 5 (must-know) for exam value' },
+    importanceReason: { type: 'string', description: 'One sentence on why this rating' },
     title: { type: 'string' },
     summary: { type: 'string', description: '60–90 word summary' },
     body: { type: 'string', description: '250–450 word explainer in plain paragraphs' },
@@ -133,6 +148,8 @@ const generatedOutput = z.discriminatedUnion('relevant', [
   z.object({
     relevant: z.literal(true),
     relevanceReason: z.string(),
+    importance: z.number().int().min(1).max(5),
+    importanceReason: z.string().trim().max(500).default(''),
     title: z.string().trim().min(5).max(200),
     summary: z.string().trim().min(20),
     body: z.string().trim().min(50),
@@ -173,6 +190,11 @@ function parseGeneratedOutput(input) {
   data.exams = [...new Set((Array.isArray(data.exams) ? data.exams : []).filter((e) => EXAM_KEYS.includes(e)))];
   if (!data.exams.length) data.exams = ['upsc', 'state-psc'];
   if (Array.isArray(data.keyPoints)) data.keyPoints = data.keyPoints.slice(0, 10);
+  // Importance as a whole number from 1 to 5 (some providers return "4" or 4.0).
+  // A missing rating becomes 3: kept, but it waits for an editor instead of auto-publishing.
+  const imp = Number(data.importance);
+  data.importance = Number.isFinite(imp) ? Math.min(5, Math.max(1, Math.round(imp))) : 3;
+  if (typeof data.importanceReason !== 'string') data.importanceReason = '';
   if (Array.isArray(data.keywords)) data.keywords = data.keywords.slice(0, 15);
 
   let droppedQuestions = 0;
@@ -195,3 +217,35 @@ function parseGeneratedOutput(input) {
 module.exports = {
   PROMPT_VERSION, SYSTEM_PROMPT, buildUserPrompt, OUTPUT_JSON_SCHEMA, withArrayBounds, generatedOutput, parseGeneratedOutput,
 };
+
+/** Scoring an already published article (backlog job). */
+const SCORE_SYSTEM_PROMPT = `You rate current-affairs articles written for Indian competitive exams (UPSC, State PSCs, SSC, Railways, Banking, Insurance, Defence).
+
+International news is valuable only when India is directly involved, when it concerns a body India belongs to or an institution aspirants study, a major treaty or summit, or a global report or index. Another country's domestic politics, protests, arrests, crime and accidents rate 1 or 2.
+
+${IMPORTANCE_RUBRIC}`;
+
+const SCORE_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['importance', 'importanceReason'],
+  properties: {
+    importance: { type: 'integer', description: '1 (trivial) to 5 (must-know)' },
+    importanceReason: { type: 'string', description: 'One sentence' },
+  },
+};
+
+function buildScorePrompt(a) {
+  return `Title: ${a.title}
+Subjects: ${(a.tags?.subjects || []).join(', ')}
+Summary: ${a.summary}
+Key points:
+${(a.keyPoints || []).map((k) => `- ${k}`).join('\n')}
+
+Rate this article's importance as JSON matching the schema.`;
+}
+
+module.exports.IMPORTANCE_RUBRIC = IMPORTANCE_RUBRIC;
+module.exports.SCORE_SYSTEM_PROMPT = SCORE_SYSTEM_PROMPT;
+module.exports.SCORE_JSON_SCHEMA = SCORE_JSON_SCHEMA;
+module.exports.buildScorePrompt = buildScorePrompt;

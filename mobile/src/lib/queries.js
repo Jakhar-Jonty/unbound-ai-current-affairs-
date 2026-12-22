@@ -31,6 +31,23 @@ export function useArticles({ subject, subjects, exams, q } = {}) {
   });
 }
 
+/**
+ * Top stories: the most important articles (rated 4–5) from the last 36 hours,
+ * most important first. Empty until the server has rated recent articles.
+ */
+export function useTopStories({ exams } = {}) {
+  const examList = exams?.length ? [...exams].sort().join(',') : undefined;
+  return useQuery({
+    queryKey: ['articles', 'top', { exams: examList }],
+    queryFn: ({ signal }) => {
+      const params = new URLSearchParams({ sort: 'top', since: '36', minImportance: '4', limit: '4' });
+      if (examList) params.set('exams', examList);
+      return api(`/articles?${params}`, { signal }).then((r) => r.items);
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 /** Article detail. Every opened article is kept for offline reading; offline, the saved copy is shown. */
 export const useArticle = (id) => useQuery({
   queryKey: ['article', id],

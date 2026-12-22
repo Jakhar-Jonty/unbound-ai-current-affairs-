@@ -32,14 +32,23 @@ function createMockProvider() {
     model: 'mock-1',
     async generateJSON({ context }) {
       if (context?.kind === 'translate') return mockTranslate(context);
+      if (context?.kind === 'importance') {
+        const t = context.article?.title || '';
+        const importance = t.includes('[low]') ? 2 : t.includes('[mid]') ? 3 : 4;
+        const data = { importance, importanceReason: 'Mock rating' };
+        return { raw: JSON.stringify(data), data, model: 'mock-1' };
+      }
       const item = context?.item || {};
       const title = item.title || 'Untitled';
       if (title.includes('[fail]')) throw new Error('Mock provider failure');
       const data = title.includes('[irrelevant]')
-        ? { relevant: false, relevanceReason: 'Not useful for exam preparation', title: '', summary: '', body: '', keyPoints: [], upscRelevance: '', exams: [], gsPaper: 'PRELIMS', subjects: [], keywords: [], factsToVerify: [], questions: [] }
+        ? { relevant: false, relevanceReason: 'Not useful for exam preparation', importance: 1, importanceReason: '', title: '', summary: '', body: '', keyPoints: [], upscRelevance: '', exams: [], gsPaper: 'PRELIMS', subjects: [], keywords: [], factsToVerify: [], questions: [] }
         : {
           relevant: true,
           relevanceReason: 'Policy development relevant to governance',
+          // Test hooks: "[low]" / "[mid]" / "[top]" in the headline set the rating.
+          importance: title.includes('[low]') ? 2 : title.includes('[mid]') ? 3 : title.includes('[top]') ? 5 : 4,
+          importanceReason: 'Mock rating',
           title,
           summary: `Summary of: ${title}. ${item.description || ''}`.slice(0, 400),
           body: `Explainer for "${title}". ${item.fullText || item.description || ''} This paragraph explains the background, the key provisions and the implications for India.`,

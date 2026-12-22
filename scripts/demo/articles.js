@@ -7,6 +7,8 @@
 module.exports = [
   {
     slug: 'demo-rbi-monetary-policy-committee',
+    importance: 5,
+    importanceReason: 'RBI monetary policy is examined every year in Prelims and Mains GS III.',
     title: 'How the RBI’s Monetary Policy Committee sets the repo rate',
     summary: 'India’s policy repo rate is decided by a six-member Monetary Policy Committee (MPC) created by a 2016 amendment to the RBI Act, 1934. It works under a flexible inflation-targeting framework: the government sets a CPI inflation target of 4%, with a tolerance band of 2% to 6%. Three members are from the RBI and three are appointed by the Centre.',
     body: `The Monetary Policy Committee (MPC) is the body that decides the policy repo rate, the rate at which the Reserve Bank of India lends overnight to banks. It was set up under Section 45ZB of the RBI Act, 1934, inserted by the Finance Act, 2016, which moved India to a statutory framework of flexible inflation targeting.
@@ -56,6 +58,8 @@ Why it matters. The repo rate feeds through to bank lending and deposit rates, a
   },
   {
     slug: 'demo-gst-council',
+    importance: 5,
+    importanceReason: 'The GST Council is a core topic for federalism (GS II) and the economy (GS III).',
     title: 'The GST Council: India’s experiment in cooperative federalism',
     summary: 'The GST Council is a constitutional body under Article 279A, inserted by the Constitution (101st Amendment) Act, 2016. Chaired by the Union Finance Minister, it recommends GST rates, exemptions and rules. Decisions need a three-fourths majority of weighted votes, with the Centre holding one-third of the weight and the states together two-thirds.',
     body: `The Goods and Services Tax (GST) replaced a range of central and state indirect taxes from 1 July 2017. Because both the Centre and the states levy GST, the Constitution created a joint forum to agree on how it works: the GST Council.
@@ -107,6 +111,8 @@ Are its recommendations binding? In Union of India v. Mohit Minerals (2022), the
   },
   {
     slug: 'demo-fundamental-duties',
+    importance: 4,
+    importanceReason: 'Fundamental Duties are a standard Polity topic in Prelims.',
     title: 'Fundamental Duties: what Article 51A asks of every citizen',
     summary: 'Fundamental Duties were added to the Constitution by the 42nd Amendment Act, 1976, on the recommendation of the Swaran Singh Committee. They sit in Part IV-A, Article 51A. There were ten originally; an eleventh, on education for children aged 6 to 14, was added by the 86th Amendment Act, 2002. They are not directly enforceable by courts.',
     body: `The original Constitution had no list of citizens’ duties. In 1976 the Swaran Singh Committee recommended adding them, and the Constitution (42nd Amendment) Act, 1976 created a new Part IV-A with a single article, Article 51A.
@@ -157,6 +163,8 @@ Who they apply to. Fundamental Duties apply only to citizens, unlike some Fundam
   },
   {
     slug: 'demo-right-to-privacy',
+    importance: 5,
+    importanceReason: 'A landmark constitutional judgment frequently asked in Prelims and Mains.',
     title: 'Right to privacy: the Puttaswamy judgment and what followed',
     summary: 'In Justice K.S. Puttaswamy (Retd.) v. Union of India (2017), a nine-judge bench of the Supreme Court unanimously held that privacy is a fundamental right, protected as part of the right to life and personal liberty under Article 21 and the freedoms in Part III. The ruling shaped later debates on Aadhaar and led towards the Digital Personal Data Protection Act, 2023.',
     body: `Is privacy a fundamental right? Earlier benches had given different answers. In M.P. Sharma (1954, eight judges) and Kharak Singh (1962, six judges), the Supreme Court had said the Constitution did not guarantee a right to privacy. The question reached a nine-judge bench during the challenge to the Aadhaar scheme.
@@ -208,6 +216,8 @@ What followed. In 2018 a five-judge bench upheld the Aadhaar Act with changes, a
   },
   {
     slug: 'demo-ramsar-convention',
+    importance: 4,
+    importanceReason: 'Ramsar sites and wetlands appear regularly in environment questions.',
     title: 'Ramsar Convention: how India protects wetlands of international importance',
     summary: 'The Ramsar Convention on Wetlands was signed in 1971 at Ramsar, Iran, and is the oldest of the modern global environmental treaties. India became a party in 1982. Chilika Lake (Odisha) and Keoladeo National Park (Rajasthan) were India’s first Ramsar sites, designated in 1981. World Wetlands Day is observed on 2 February, the date the convention was signed.',
     body: `Wetlands, such as lakes, marshes, mangroves and floodplains, store water, recharge groundwater, buffer floods, hold carbon and support fisheries and birds. The Ramsar Convention is the international treaty for their conservation and wise use.

@@ -22,7 +22,11 @@ function speakable(s) {
 router.get('/briefing/today', optionalAuth, async (req, res) => {
   if (!isPremium(req.user)) throw premiumRequired('audio');
   const lang = langOf(req);
-  const recent = await Article.find({ status: 'published' }).sort({ publishedAt: -1 }).limit(40).lean();
+  // The most important stories of the last 36 hours (marginal ones left out), then newest.
+  const since = new Date(Date.now() - 36 * 3600 * 1000);
+  let recent = await Article.find({ status: 'published', publishedAt: { $gte: since }, importance: { $not: { $lte: 2 } } })
+    .sort({ importance: -1, publishedAt: -1 }).limit(40).lean();
+  if (!recent.length) recent = await Article.find({ status: 'published', importance: { $not: { $lte: 2 } } }).sort({ publishedAt: -1 }).limit(40).lean();
   const items = recent
     .map((a) => ({ a, t: articleText(a, lang) }))
     .filter(({ t }) => t.lang === lang)
