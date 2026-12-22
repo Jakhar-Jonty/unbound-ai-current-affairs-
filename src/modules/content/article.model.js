@@ -89,6 +89,8 @@ const articleSchema = new mongoose.Schema(
       notes: String,
       // Published by the auto-publish setting, without an editor review.
       auto: Boolean,
+      // Auto-publish was on but the article didn't qualify (importance or daily caps).
+      held: Boolean,
     },
     retraction: {
       reason: String,
@@ -106,6 +108,10 @@ const articleSchema = new mongoose.Schema(
       rawOutput: { type: String, select: false },
     },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    // Exam value from 1 (trivial) to 5 (must-know), rated by the AI or an editor.
+    // Drives auto-publishing, the daily cap and "Top stories". Older articles may not have it.
+    importance: { type: Number, min: 1, max: 5 },
+    importanceReason: String,
     // Story grouping: all feed items about this event share this key.
     storyKey: { type: mongoose.Schema.Types.ObjectId, index: true },
     mergedInto: { type: mongoose.Schema.Types.ObjectId, ref: 'Article' },
@@ -121,6 +127,7 @@ const articleSchema = new mongoose.Schema(
 );
 
 articleSchema.index({ status: 1, publishedAt: -1 });
+articleSchema.index({ status: 1, importance: -1, publishedAt: -1 });
 articleSchema.index({ 'tags.subjects': 1, status: 1, publishedAt: -1 });
 articleSchema.index({ 'tags.exams': 1, status: 1, publishedAt: -1 });
 articleSchema.index({ 'sources.url': 1 });

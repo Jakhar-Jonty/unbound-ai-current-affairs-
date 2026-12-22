@@ -98,6 +98,8 @@ const D = {
   'today.title': ['Today', 'आज'],
   'today.hello': ['Hello, {name}', 'नमस्ते, {name}'],
   'today.topStory': ['Top story', 'मुख्य ख़बर'],
+  'today.alsoImportant': ['Also important today', 'आज की अन्य ज़रूरी ख़बरें'],
+  'art.mustKnow': ['Must know', 'ज़रूर जानें'],
   'today.latest': ['Latest', 'ताज़ा'],
   'today.forYou': ['For you', 'आपके लिए'],
   'today.all': ['All', 'सभी'],

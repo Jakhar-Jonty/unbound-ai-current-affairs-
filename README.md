@@ -45,6 +45,25 @@ AI-generated content is the main risk in a current affairs product, so the pipel
 - **Past scores stay fixed.** Quiz attempts store the answer key and question version at the time of the attempt. A later answer-key fix is flagged on the result screen but doesn't change the past score.
 - **Audit log.** Every editorial and admin action is recorded with who did it and when.
 
+### Story selection (importance)
+
+Every story gets an **importance rating from 1 to 5** for exam value, from the AI (with a one-line reason) or an editor:
+- **5, must-know:** new central laws, constitutional judgments, the Budget, RBI policy, major national schemes, landmark international agreements involving India, flagship reports.
+- **4, important:** significant government decisions, official data releases, India-related international news, notable appointments.
+- **3, useful background.**
+- **1–2, marginal or trivial:** skipped, and hidden from the app if already published.
+
+International news counts only when India is involved, or it concerns a body India belongs to, a major treaty or summit, or a global report. Another country's domestic politics, protests, crime and accidents are skipped.
+
+**With auto-publish on:**
+- Stories rated 4–5 go live straight away, up to `DAILY_PUBLISH_CAP` a day and `SUBJECT_DAILY_CAP` per main subject.
+- Everything else waits in the review queue, most important first, marked **held** with the reason.
+- Editors can change a rating from the article page in the admin panel; it isn't treated as a correction.
+
+**In the app:** Today shows the most important story of the last 36 hours as the Top story, then "Also important today", then the latest feed. The audio briefing and the evening digest also lead with the most important stories. `GET /articles?sort=top&since=36&minImportance=4` serves Top stories.
+
+**Older articles:** articles published before ratings existed are rated by the `score-recent` job (hourly, the last 14 days, until none are left). Those rated 1–2 drop out of lists but stay published, so links, bookmarks and quizzes keep working.
+
 ### Story grouping
 
 Several outlets usually report the same event. The pipeline groups them so editors review each story once, and the explainer draws on every report:

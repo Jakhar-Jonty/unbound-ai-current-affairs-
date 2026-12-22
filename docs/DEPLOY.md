@@ -176,6 +176,16 @@ To deploy by hand instead: `cd /srv/unbound && ./scripts/deploy.sh` as `deploy`.
 
 **Changes to `deploy/nginx.conf`** aren't applied automatically: run the setup script again, or copy the file to `/etc/nginx/sites-available/unbound` and `sudo nginx -t && sudo systemctl reload nginx`.
 
+## Story importance (after updating to this version)
+
+The worker now rates older articles that have no importance yet (`score-recent`, hourly, last 14 days, 60 per run) and hides those rated 1–2 from the app. To do it straight away instead of waiting:
+
+```bash
+npm run job -- score-recent
+```
+
+Run it again until it reports `remaining: 0`. Tune selection with `AUTO_PUBLISH_MIN_IMPORTANCE`, `DAILY_PUBLISH_CAP` and `SUBJECT_DAILY_CAP` in `.env` (see `.env.example`).
+
 ## 11. Keep it healthy
 
 - **Backups.** `deploy/backup.sh` runs daily at 03:30 (cron, set up in step 2) and keeps 30 days in `/srv/backups` (the privacy policy promises deleted accounts leave backups within 30 days). Run it once by hand to check: `/srv/unbound/deploy/backup.sh`. Also copy backups off the server (e.g. `rclone` to cloud storage), and test a restore once: `mongorestore --uri="<a test database URI>" --gzip --archive=/srv/backups/unbound-YYYY-MM-DD.gz`.

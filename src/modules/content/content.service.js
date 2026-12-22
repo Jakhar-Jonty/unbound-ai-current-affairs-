@@ -51,6 +51,7 @@ function toListItem(a, lang = 'en') {
     eventDate: a.eventDate,
     publishedAt: a.publishedAt,
     readingMinutes: t.body ? readingMinutes(t) : undefined,
+    importance: a.importance,
   };
 }
 

@@ -98,7 +98,7 @@ async function autoPublishPanel() {
       h('div', {},
         h('strong', {}, `Auto-publish is ${on ? 'ON' : 'OFF'}`),
         h('div', { class: 'muted' }, on
-          ? 'New AI articles, their questions and Hindi translations that pass the automatic checks go live straight away. Spot-check them under Published; correct or retract anything wrong.'
+          ? 'New AI articles rated important (4–5 of 5) go live straight away, with their questions and Hindi, up to the daily limit and a limit per subject. Others wait here, most important first, marked “held”. Stories rated 1–2 are skipped. Spot-check published ones; correct or retract anything wrong.'
           : 'New AI articles wait here until an editor approves them. Hindi waits in the Hindi tab.')),
       isAdmin ? h('button', { class: on ? 'danger' : 'primary', onclick: () => guarded(async () => {
         if (on && !confirm('Turn auto-publish OFF? New articles will wait for an editor to approve them.')) return;
@@ -106,6 +106,12 @@ async function autoPublishPanel() {
         await api('/admin/settings', { method: 'PATCH', body: { autoPublish: !on } });
         toast(`Auto-publish ${on ? 'off' : 'on'}`); reload();
       }) }, on ? 'Turn off' : 'Turn on') : h('span', { class: 'muted' }, 'Only admins can change this')));
+}
+
+/** "★★★★☆ 4" for an article's exam importance (1–5); "—" when not rated yet. */
+function importanceLabel(n) {
+  if (!n) return h('span', { class: 'muted' }, '—');
+  return h('span', { class: n >= 4 ? 'importance high' : 'importance', title: `Importance ${n} of 5` }, `${'★'.repeat(n)}${'☆'.repeat(5 - n)}`);
 }
 
 async function articleListView(status, title) {
@@ -122,9 +128,10 @@ async function articleListView(status, title) {
   return h('div', {}, autoPanel, h('div', { class: 'panel' },
     h('div', { class: 'row', style: 'justify-content:space-between;align-items:center' }, h('h1', {}, `${title} (${total})`), publishAll),
     items.length ? h('table', {},
-      h('thead', {}, h('tr', {}, h('th', {}, 'Title'), h('th', {}, 'Status'), h('th', {}, 'Subjects'), h('th', {}, 'Facts'), h('th', {}, 'Sources'), h('th', {}, 'Written by'), h('th', {}, 'Created'))),
+      h('thead', {}, h('tr', {}, h('th', {}, 'Title'), h('th', {}, 'Importance'), h('th', {}, 'Status'), h('th', {}, 'Subjects'), h('th', {}, 'Facts'), h('th', {}, 'Sources'), h('th', {}, 'Written by'), h('th', {}, 'Created'))),
       h('tbody', {}, items.map((a) => h('tr', {},
         h('td', {}, h('a', { href: `#/article/${a._id}` }, a.title)),
+        h('td', {}, importanceLabel(a.importance), a.review?.held ? h('span', { class: 'muted', title: 'Auto-publish was on, but this needs an editor (importance or daily limit)' }, ' held') : null),
         h('td', {}, badge(a.status), a.review?.auto ? h('span', { class: 'muted', title: 'Published automatically, not reviewed by an editor' }, ' auto') : null, a.version > 1 ? h('span', { class: 'muted' }, ` v${a.version}`) : null),
         h('td', { class: 'muted' }, (a.tags?.subjects || []).join(', ')),
         h('td', { class: 'muted' }, String(a.factsToVerify?.length || 0)),
@@ -237,6 +244,13 @@ async function articleView(id) {
     h('p', {}, h('a', { href: '#/review' }, '← Review queue')),
     h('div', { class: 'panel' },
       h('div', { class: 'row' }, badge(a.status), h('span', { class: 'muted' }, `v${a.version} · ${examLabels(a.tags.exams)} · ${a.tags.gsPaper} · ${(a.tags.subjects || []).join(', ')}`)),
+      h('div', { class: 'row', style: 'margin:8px 0' },
+        h('strong', {}, 'Importance '), importanceLabel(a.importance),
+        h('select', { 'aria-label': 'Change importance', style: 'width:auto', onchange: (e) => guarded(async () => {
+          await api(`/admin/articles/${a._id}`, { method: 'PATCH', body: { importance: Number(e.target.value) } });
+          toast('Importance updated'); reload();
+        }) }, [h('option', { value: '' }, 'Change…'), ...[5, 4, 3, 2, 1].map((n) => h('option', { value: n }, `${n} – ${['', 'trivial (hidden)', 'marginal (hidden)', 'useful', 'important', 'must-know'][n]}`))]),
+        a.importanceReason ? h('span', { class: 'muted' }, a.importanceReason) : null),
       h('h1', {}, a.title),
       h('p', {}, h('strong', {}, 'Summary: '), a.summary),
       h('h2', {}, 'Explainer'), ...a.body.split('\n').filter(Boolean).map((p) => h('p', {}, p)),

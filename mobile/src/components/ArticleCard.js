@@ -22,8 +22,20 @@ export function paperLabel(key, lang = getApiLang()) {
   return key === 'PRELIMS' ? 'Prelims' : key || '';
 }
 
+/** Pill for stories rated 5 of 5 for exam value. */
+function MustKnow() {
+  const c = useTheme();
+  const { t } = useT();
+  return (
+    <View accessibilityLabel={t('art.mustKnow')} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill, borderWidth: 1, borderColor: c.text }}>
+      <Ionicons name="star" size={9} color={c.text} />
+      <T variant="caption" style={{ fontWeight: '800' }}>{t('art.mustKnow').toUpperCase()}</T>
+    </View>
+  );
+}
+
 /** "GS3 · ENVIRONMENT & ECOLOGY" on one line: a small paper pill and the main subject. */
-export function ArticleMeta({ article, onDark, all, style }) {
+export function ArticleMeta({ article, onDark, all, style, noBadge }) {
   const c = useTheme();
   const { data: taxonomy } = useTaxonomy();
   const { lang } = useT();
@@ -43,6 +55,7 @@ export function ArticleMeta({ article, onDark, all, style }) {
         </T>
       ) : null}
       <View style={{ flex: 1 }} />
+      {article.importance === 5 && !onDark && !noBadge ? <MustKnow /> : null}
       <PremiumBadge locked={article.premium} />
     </View>
   );

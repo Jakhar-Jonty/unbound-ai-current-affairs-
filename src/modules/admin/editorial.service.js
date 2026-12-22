@@ -36,6 +36,31 @@ async function autoPublishArticle(article) {
 }
 
 /**
+ * Whether a freshly generated article may go live without an editor:
+ * - its importance must reach AUTO_PUBLISH_MIN_IMPORTANCE (default 4);
+ * - fewer than DAILY_PUBLISH_CAP articles published today (IST);
+ * - fewer than SUBJECT_DAILY_CAP published today with the same main subject,
+ *   so one busy topic (often international news) can't fill the feed.
+ * Returns { ok } or { ok: false, reason } (the reason is shown to editors).
+ */
+async function checkAutoPublish(article) {
+  const cfg = require('../../config').pipeline;
+  const { dayStart } = require('../../lib/dates');
+  if ((article.importance || 0) < cfg.autoPublishMinImportance) {
+    return { ok: false, reason: `Importance ${article.importance || '?'} of 5 is below the auto-publish level (${cfg.autoPublishMinImportance})` };
+  }
+  const today = { status: 'published', publishedAt: { $gte: dayStart() } };
+  if (await Article.countDocuments(today) >= cfg.dailyPublishCap) {
+    return { ok: false, reason: `Today's limit of ${cfg.dailyPublishCap} published articles is reached` };
+  }
+  const subject = article.tags?.subjects?.[0];
+  if (subject && await Article.countDocuments({ ...today, 'tags.subjects.0': subject }) >= cfg.subjectDailyCap) {
+    return { ok: false, reason: `Today's limit of ${cfg.subjectDailyCap} articles on ${subject} is reached` };
+  }
+  return { ok: true };
+}
+
+/**
  * "Publish all waiting": publishes every article in the review queue that has a
  * source and at least one question, the same way auto-publish does. Articles that
  * can't be published (no source or no question) stay in the queue and are counted.
@@ -112,7 +137,8 @@ async function retractArticle(id, { userId, reason }) {
 async function updateArticle(id, changes, { userId, correctionNote }) {
   const article = await getArticleOr404(id);
   if (['rejected', 'retracted'].includes(article.status)) throw conflict(`Cannot edit an article that is ${article.status}`);
-  const tagsOnly = Object.keys(changes).length > 0 && Object.keys(changes).every((k) => k === 'tags');
+  // Tags and importance are editorial metadata, not content: changing them isn't a correction.
+  const tagsOnly = Object.keys(changes).length > 0 && Object.keys(changes).every((k) => k === 'tags' || k === 'importance');
   const isPublished = article.status === 'published' && !tagsOnly;
   if (isPublished && !correctionNote) throw badRequest('Editing published content requires a correctionNote explaining the change');
   if (isPublished && changes.factsToVerify) throw badRequest('Flagged facts cannot be changed after publishing');
@@ -206,4 +232,5 @@ async function mergeArticles(sourceId, targetId, { userId }) {
 
 module.exports = {
   autoPublishArticle,
+  checkAutoPublish,
   publishAllWaiting, mergeArticles, approveArticle, rejectArticle, retractArticle, updateArticle, updateQuestion, setQuestionStatus, getArticleOr404 };

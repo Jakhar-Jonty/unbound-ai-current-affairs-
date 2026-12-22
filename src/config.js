@@ -49,6 +49,7 @@ const config = {
     feedsJson: process.env.FEEDS_JSON || '',
     dailyQuizSize: int('DAILY_QUIZ_SIZE', 10),
     cron: {
+      score: process.env.CRON_SCORE || '40 * * * *',
       ingest: process.env.CRON_INGEST || '0 */2 * * *',
       generate: process.env.CRON_GENERATE || '20 */2 * * *',
       dailyQuiz: process.env.CRON_DAILY_QUIZ || '0 7 * * *',
@@ -63,6 +64,11 @@ const config = {
     mockSize: int('MOCK_SIZE', 50),
     // Default for the admin panel's auto-publish switch (until an admin changes it there).
     autoPublishDefault: bool('AUTO_PUBLISH', true),
+    // Story selection by exam value (importance 1–5, rated by the AI):
+    minImportance: int('MIN_IMPORTANCE', 3), // below this, stories are skipped
+    autoPublishMinImportance: int('AUTO_PUBLISH_MIN_IMPORTANCE', 4), // below this, they wait for an editor
+    dailyPublishCap: int('DAILY_PUBLISH_CAP', 12), // auto-published articles per day (IST)
+    subjectDailyCap: int('SUBJECT_DAILY_CAP', 4), // auto-published per main subject per day
   },
   mail: {
     // Any SMTP provider, e.g. smtps://user:pass@smtp.example.com:465

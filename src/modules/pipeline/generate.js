@@ -170,6 +170,11 @@ async function processStory(items, { provider, fetchImpl, maxAttempts, run }) {
       await markItems(items, { status: 'skipped', skipReason: out.relevanceReason || 'not_relevant' });
       return 'skipped';
     }
+    // Low exam value: not worth an editor's time or a place in the feed.
+    if (out.importance < config.pipeline.minImportance) {
+      await markItems(items, { status: 'skipped', skipReason: `Low importance (${out.importance}/5): ${out.importanceReason || ''}`.slice(0, 500) });
+      return 'skipped';
+    }
 
     const generation = {
       provider: provider.name,
@@ -186,6 +191,8 @@ async function processStory(items, { provider, fetchImpl, maxAttempts, run }) {
       body: out.body,
       keyPoints: out.keyPoints,
       upscRelevance: out.upscRelevance,
+      importance: out.importance,
+      importanceReason: out.importanceReason,
       tags: { exams: out.exams, gsPaper: out.gsPaper, subjects: out.subjects, keywords: out.keywords },
       sources: ranked.map((src) => toSource(src)),
       factsToVerify: out.factsToVerify.map((text) => ({ text })),
@@ -209,8 +216,16 @@ async function processStory(items, { provider, fetchImpl, maxAttempts, run }) {
     );
     await markItems(items, { status: 'processed', article: article._id, lastError: null });
     if (await getSetting('autoPublish')) {
-      await require('../admin/editorial.service').autoPublishArticle(article);
-      return 'published';
+      const editorial = require('../admin/editorial.service');
+      const gate = await editorial.checkAutoPublish(article);
+      if (gate.ok) {
+        await editorial.autoPublishArticle(article);
+        return 'published';
+      }
+      // Kept for an editor, with the reason shown in the review queue.
+      article.set('review', { notes: `Waiting for an editor: ${gate.reason}`, held: true });
+      await article.save();
+      return 'held';
     }
     return 'created';
   } catch (err) {
@@ -253,8 +268,9 @@ async function generateContent({
     model: provider.model,
     stories: stories.length,
     claimed: stories.reduce((n, st) => n + st.length, 0),
-    created: count('created') + count('published'),
+    created: count('created') + count('published') + count('held'),
     published: count('published'),
+    held: count('held'),
     attached: count('attached'),
     skipped: count('skipped'),
     retry: count('retry'),

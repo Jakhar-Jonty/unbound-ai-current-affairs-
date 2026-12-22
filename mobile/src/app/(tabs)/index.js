@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../../lib/auth';
-import { useArticles } from '../../lib/queries';
+import { useArticles, useTopStories } from '../../lib/queries';
 import { usePrefs } from '../../lib/prefs';
 import { useMyExams, useMySubjects } from '../../lib/subjects-pref';
 import { getContinueReading } from '../../lib/reading';
@@ -12,7 +12,7 @@ import { tap } from '../../lib/haptics';
 import { useT } from '../../lib/i18n';
 import { useTheme, spacing, radius } from '../../theme';
 import ListScreen from '../../components/ListScreen';
-import ArticleCard from '../../components/ArticleCard';
+import ArticleCard, { ArticleMeta } from '../../components/ArticleCard';
 import TodayQuizCard from '../../components/QuizCard';
 import StreakBadge from '../../components/StreakBadge';
 import VerifyEmailBanner from '../../components/VerifyEmailBanner';
@@ -99,6 +99,37 @@ function FeedSwitch({ value, onChange, hasSubjects }) {
   );
 }
 
+/** Runners-up to the top story: numbered, compact rows. */
+function AlsoImportant({ items }) {
+  const c = useTheme();
+  const { t } = useT();
+  if (!items.length) return null;
+  return (
+    <View style={{ marginBottom: spacing.md }}>
+      <SectionTitle>{t('today.alsoImportant')}</SectionTitle>
+      <Card style={{ paddingVertical: spacing.xs }}>
+        {items.map((a, i) => (
+          <Pressable
+            key={a.id}
+            accessibilityRole="button"
+            accessibilityLabel={a.title}
+            onPress={() => router.push(`/article/${a.id}`)}
+            style={({ pressed }) => ({ flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.md, borderTopWidth: i ? 1 : 0, borderTopColor: c.border, opacity: pressed ? 0.7 : 1 })}
+          >
+            <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+              <T variant="small" style={{ fontWeight: '800', color: c.onAccent }}>{i + 2}</T>
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <ArticleMeta article={a} noBadge />
+              <T variant="heading" numberOfLines={2}>{a.title}</T>
+            </View>
+          </Pressable>
+        ))}
+      </Card>
+    </View>
+  );
+}
+
 export default function Today() {
   const { user } = useAuth();
   const { prefs, update } = usePrefs();
@@ -108,12 +139,20 @@ export default function Today() {
   const forYou = feed === 'foryou' && subjects.length > 0;
   const { exams } = useMyExams();
   const articles = useArticles(forYou ? { subjects, exams } : { exams });
+  // Top stories by importance; the latest feed below leaves them out to avoid repeats.
+  const top = useTopStories({ exams });
+  const topItems = top.data || [];
+  const topIds = new Set(topItems.map((a) => String(a.id)));
   const firstName = user?.name?.split(' ')[0];
 
   return (
     <ListScreen
       query={articles}
-      renderItem={({ item, index }) => <ArticleCard article={item} featured={index === 0} />}
+      renderItem={({ item, index }) => {
+        if (topIds.has(String(item.id))) return null;
+        // Before importance ratings exist, the newest story keeps the big card.
+        return <ArticleCard article={item} featured={!topItems.length && index === 0} />;
+      }}
       header={
         <View>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.lg }}>
@@ -126,6 +165,8 @@ export default function Today() {
           <VerifyEmailBanner />
           {!user ? <View style={{ height: spacing.sm }} /> : null}
           <TodayQuizCard />
+          {topItems.length ? <View style={{ marginTop: spacing.md }}><ArticleCard article={topItems[0]} featured /></View> : null}
+          <AlsoImportant items={topItems.slice(1)} />
           <BriefingCard />
           <ContinueReading />
           <FeedSwitch value={feed} onChange={(f) => update({ feed: f })} hasSubjects={subjects.length > 0} />

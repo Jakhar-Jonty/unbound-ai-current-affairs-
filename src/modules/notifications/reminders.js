@@ -124,8 +124,9 @@ async function sendMockReminders(opts = {}) {
  */
 async function sendDailyDigest(opts = {}) {
   const date = localDateString();
-  const articles = await Article.find({ status: 'published', publishedAt: { $gte: dayStart() } })
-    .select('title summary body keyPoints upscRelevance version translations tags.exams publishedAt').sort({ publishedAt: -1 }).lean();
+  // Most important first, so the notification names the stories that matter; marginal ones left out.
+  const articles = await Article.find({ status: 'published', publishedAt: { $gte: dayStart() }, importance: { $not: { $lte: 2 } } })
+    .select('title summary body keyPoints upscRelevance version translations tags.exams publishedAt importance').sort({ importance: -1, publishedAt: -1 }).lean();
   if (articles.length < DIGEST_MIN) return { skipped: 'few_articles', articles: articles.length };
   const withDevices = await DeviceToken.distinct('user');
   const users = await User.find({ _id: { $in: withDevices }, disabled: { $ne: true }, 'notificationPrefs.digest': { $ne: false } })

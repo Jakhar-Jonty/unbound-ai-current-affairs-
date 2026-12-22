@@ -70,8 +70,9 @@ router.get('/articles', validate(pagination.extend({ status: z.enum(ARTICLE_STAT
   const { page, limit, status, q } = req.valid.query;
   const filter = { ...(status ? { status } : {}), ...(q ? { $text: { $search: q } } : {}) };
   const [items, total] = await Promise.all([
-    Article.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
-      .select('slug title status version tags createdAt publishedAt review.auto generation.provider generation.model factsToVerify sources.publisher').lean(),
+    // The review queue shows the most important stories first.
+    Article.find(filter).sort(status === 'in_review' ? { importance: -1, createdAt: -1 } : { createdAt: -1 }).skip((page - 1) * limit).limit(limit)
+      .select('slug title status version tags importance createdAt publishedAt review.auto review.held generation.provider generation.model factsToVerify sources.publisher').lean(),
     Article.countDocuments(filter),
   ]);
   res.json({ items, page, limit, total });
@@ -158,6 +159,7 @@ const articleFields = {
   sources: z.array(sourceSchema).min(1).max(10),
   eventDate: z.coerce.date(),
   factsToVerify: z.array(z.string().trim().min(1).max(500)).max(30),
+  importance: z.number().int().min(1).max(5),
 };
 
 const questionInput = z.object({
@@ -175,6 +177,7 @@ const createArticleSchema = z.object({
   upscRelevance: articleFields.upscRelevance.default(''),
   factsToVerify: articleFields.factsToVerify.default([]),
   eventDate: articleFields.eventDate.optional(),
+  importance: articleFields.importance.optional(),
   questions: z.array(questionInput).max(10).default([]),
 });
 

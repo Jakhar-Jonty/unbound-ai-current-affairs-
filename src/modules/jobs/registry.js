@@ -22,6 +22,13 @@ const jobs = {
     lockTtlMs: 60 * 60 * 1000,
     handler: () => generateContent(),
   },
+  // Rates older articles that have no importance yet (runs hourly until none are left).
+  'score-recent': {
+    name: 'score-recent',
+    schedule: config.pipeline.cron.score,
+    lockTtlMs: 30 * 60 * 1000,
+    handler: ({ params } = {}) => require('../pipeline/score').scoreRecent(params?.days ? { days: Number(params.days) } : {}),
+  },
   'translate-content': {
     name: 'translate-content',
     schedule: config.pipeline.cron.translate,

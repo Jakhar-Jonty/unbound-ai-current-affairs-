@@ -35,11 +35,17 @@ const listQuery = pagination.extend({
   q: z.string().trim().min(2).max(100).optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
+  // "top": most important first (then newest). Used for Top stories with `since`.
+  sort: z.enum(['latest', 'top']).default('latest'),
+  // Only articles published in the last N hours.
+  since: z.coerce.number().int().min(1).max(24 * 30).optional(),
+  minImportance: z.coerce.number().int().min(1).max(5).optional(),
 });
 
 router.get('/articles', publicCache(60), validate(listQuery, 'query'), async (req, res) => {
-  const { page, limit, subject, subjects, gsPaper, exams, q, from, to } = req.valid.query;
-  const filter = { status: 'published' };
+  const { page, limit, subject, subjects, gsPaper, exams, q, from, to, sort, since, minImportance } = req.valid.query;
+  // Articles rated 1–2 (marginal) are kept but not listed. Older unrated articles still show.
+  const filter = { status: 'published', importance: minImportance ? { $gte: minImportance } : { $not: { $lte: 2 } } };
   if (subject) filter['tags.subjects'] = subject;
   else if (subjects?.length) filter['tags.subjects'] = { $in: subjects };
   if (gsPaper) filter['tags.gsPaper'] = gsPaper;
@@ -50,8 +56,9 @@ router.get('/articles', publicCache(60), validate(listQuery, 'query'), async (re
     if (from) filter.publishedAt.$gte = from;
     if (to) filter.publishedAt.$lte = to;
   }
+  if (since) filter.publishedAt = { ...(filter.publishedAt || {}), $gte: new Date(Date.now() - since * 3600 * 1000) };
   const [items, total] = await Promise.all([
-    Article.find(filter).sort({ publishedAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    Article.find(filter).sort(sort === 'top' ? { importance: -1, publishedAt: -1 } : { publishedAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     Article.countDocuments(filter),
   ]);
   // `premium` marks archive items (same for every user, so the list stays cacheable).
