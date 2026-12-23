@@ -17,7 +17,9 @@ function mockTranslate({ article, includeArticle, questions }) {
         title: article.title.includes('[bad-hindi]') ? hi(article.title.replace(/\d/g, '')) : hi(article.title),
         summary: hi(article.summary),
         body: hi(article.body),
+        background: article.background ? hi(article.background) : '',
         keyPoints: (article.keyPoints || []).map(hi),
+        mainsAngle: { points: (article.mainsAngle?.points || []).map(hi), question: article.mainsAngle?.question ? hi(article.mainsAngle.question) : '' },
         upscRelevance: hi(article.upscRelevance || 'UPSC'),
       },
     } : {}),
@@ -42,7 +44,7 @@ function createMockProvider() {
       const title = item.title || 'Untitled';
       if (title.includes('[fail]')) throw new Error('Mock provider failure');
       const data = title.includes('[irrelevant]')
-        ? { relevant: false, relevanceReason: 'Not useful for exam preparation', importance: 1, importanceReason: '', title: '', summary: '', body: '', keyPoints: [], upscRelevance: '', exams: [], gsPaper: 'PRELIMS', subjects: [], keywords: [], factsToVerify: [], questions: [] }
+        ? { relevant: false, relevanceReason: 'Not useful for exam preparation', importance: 1, importanceReason: '', title: '', summary: '', body: '', background: '', mainsAngle: { points: [], question: '' }, keyPoints: [], upscRelevance: '', exams: [], gsPaper: 'PRELIMS', subjects: [], keywords: [], factsToVerify: [], questions: [] }
         : {
           relevant: true,
           relevanceReason: 'Policy development relevant to governance',
@@ -51,8 +53,10 @@ function createMockProvider() {
           importanceReason: 'Mock rating',
           title,
           summary: `Summary of: ${title}. ${item.description || ''}`.slice(0, 400),
-          body: `Explainer for "${title}". ${item.fullText || item.description || ''} This paragraph explains the background, the key provisions and the implications for India.`,
+          body: `What happened in "${title}". ${item.fullText || item.description || ''} This paragraph explains the key provisions and the implications for India.`,
+          background: 'Background: the constitutional and legal context a student needs, including the institution involved and earlier decisions on the subject.',
           keyPoints: [`Key point about ${title}`, 'Second key point'],
+          mainsAngle: { points: ['Significance for cooperative federalism', 'Challenges in implementation', 'Way forward: clearer rules and monitoring'], question: `Critically examine the significance of "${title}" for governance in India. (15 marks)` },
           upscRelevance: 'Relevant to GS Paper II: government policies and interventions.',
           exams: ['upsc', 'state-psc', 'ssc'],
           gsPaper: 'GS2',

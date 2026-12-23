@@ -46,6 +46,8 @@ export default function ArticleScreen() {
   }
   if (error) return <ErrorView error={error} onRetry={refetch} />;
   const retracted = a.status === 'retracted';
+  const structured = !!(a.background || a.mainsAngle?.points?.length || a.mainsAngle?.question);
+  const paras = (text) => String(text || '').split('\n').filter((p) => p.trim());
   // Devanagari needs a little more line height to stay readable.
   const read = a.lang === 'hi' ? { fontSize: 17 * scale, lineHeight: 30 * scale } : baseRead;
 
@@ -104,28 +106,82 @@ export default function ArticleScreen() {
           {formatDate(a.publishedAt)}{a.readingMinutes ? ` · ${t('art.minRead', { n: a.readingMinutes })}` : ''}{a.version > 1 ? ` · ${t('art.updated', { date: formatDate(a.updatedAt) })}` : ''}
         </T>
 
+        {/* Newer articles (prompt v7) are laid out as revision notes; older ones keep the explainer layout. */}
         <View style={{ borderLeftWidth: 3, borderLeftColor: c.accent, paddingLeft: spacing.md, marginTop: spacing.lg }}>
+          {structured ? <T variant="caption" color="textSecondary" style={{ marginBottom: spacing.xs }}>{t('art.inShort').toUpperCase()}</T> : null}
           <T style={[read, { fontSize: read.fontSize + 1, lineHeight: read.lineHeight + 2 }]}>{a.summary}</T>
         </View>
 
-        {a.keyPoints?.length ? (
+        {structured ? (
           <>
-            <SectionTitle>{t('art.keyPoints')}</SectionTitle>
-            <Card style={{ paddingVertical: spacing.md }}>
-              {a.keyPoints.map((k, i) => (
-                <View key={i} style={{ flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.sm, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
-                  <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
-                    <T variant="caption" style={{ fontWeight: '800' }}>{i + 1}</T>
-                  </View>
-                  <T style={[read, { flex: 1 }]}>{k}</T>
+            <SectionTitle>{t('art.whatHappened')}</SectionTitle>
+            {paras(a.body).map((p, i) => <T key={i} style={[read, { marginBottom: spacing.md }]}>{p}</T>)}
+            {a.background ? (
+              <>
+                <SectionTitle>{t('art.background')}</SectionTitle>
+                <View style={{ borderLeftWidth: 2, borderLeftColor: c.borderStrong, paddingLeft: spacing.md }}>
+                  {paras(a.background).map((p, i) => <T key={i} style={[read, { marginBottom: spacing.md }]}>{p}</T>)}
                 </View>
-              ))}
-            </Card>
-          </>
-        ) : null}
+              </>
+            ) : null}
+            {a.keyPoints?.length ? (
+              <>
+                <SectionTitle>{t('art.prelimsFacts')}</SectionTitle>
+                <Card style={{ paddingVertical: spacing.md }}>
+                  {a.keyPoints.map((k, i) => (
+                    <View key={i} style={{ flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.sm, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
+                      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
+                        <T variant="caption" style={{ fontWeight: '800' }}>{i + 1}</T>
+                      </View>
+                      <T style={[read, { flex: 1 }]}>{k}</T>
+                    </View>
+                  ))}
+                </Card>
+              </>
+            ) : null}
 
-        <SectionTitle>{t('art.explainer')}</SectionTitle>
-        {a.body.split('\n').filter((p) => p.trim()).map((p, i) => <T key={i} style={[read, { marginBottom: spacing.md }]}>{p}</T>)}
+            {a.mainsAngle?.points?.length || a.mainsAngle?.question ? (
+              <>
+                <SectionTitle>{t('art.mainsAngle')}</SectionTitle>
+                <Card>
+                  {(a.mainsAngle.points || []).map((p, i) => (
+                    <View key={i} style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm }}>
+                      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.accent, marginTop: read.lineHeight / 2 - 3 }} />
+                      <T style={[read, { flex: 1 }]}>{p}</T>
+                    </View>
+                  ))}
+                  {a.mainsAngle.question ? (
+                    <View style={{ marginTop: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: c.accentSoft }}>
+                      <T variant="caption" style={{ marginBottom: spacing.xs }}>{t('art.practiceQuestion').toUpperCase()}</T>
+                      <T style={[read, { fontWeight: '600' }]}>{a.mainsAngle.question}</T>
+                    </View>
+                  ) : null}
+                </Card>
+              </>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {a.keyPoints?.length ? (
+              <>
+                <SectionTitle>{t('art.keyPoints')}</SectionTitle>
+                <Card style={{ paddingVertical: spacing.md }}>
+                  {a.keyPoints.map((k, i) => (
+                    <View key={i} style={{ flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.sm, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
+                      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
+                        <T variant="caption" style={{ fontWeight: '800' }}>{i + 1}</T>
+                      </View>
+                      <T style={[read, { flex: 1 }]}>{k}</T>
+                    </View>
+                  ))}
+                </Card>
+              </>
+            ) : null}
+
+            <SectionTitle>{t('art.explainer')}</SectionTitle>
+            {paras(a.body).map((p, i) => <T key={i} style={[read, { marginBottom: spacing.md }]}>{p}</T>)}
+          </>
+        )}
 
         {a.upscRelevance ? (
           <Card style={{ backgroundColor: c.accentSoft, borderColor: 'transparent', marginTop: spacing.sm }}>

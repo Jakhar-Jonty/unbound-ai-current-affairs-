@@ -190,25 +190,39 @@ async function articleView(id) {
   const fields = {
     title: h('input', { value: a.title }),
     summary: h('textarea', {}, a.summary),
-    body: h('textarea', { style: 'min-height:220px' }, a.body),
-    upscRelevance: h('textarea', {}, a.upscRelevance || ''),
+    body: h('textarea', { style: 'min-height:180px' }, a.body),
+    background: h('textarea', { style: 'min-height:120px' }, a.background || ''),
     keyPoints: h('textarea', {}, (a.keyPoints || []).join('\n')),
+    mainsPoints: h('textarea', {}, (a.mainsAngle?.points || []).join('\n')),
+    mainsQuestion: h('input', { value: a.mainsAngle?.question || '' }),
+    upscRelevance: h('textarea', {}, a.upscRelevance || ''),
+  };
+  const FIELD_LABELS = {
+    title: 'Title', summary: 'In short (summary)', body: 'What happened', background: 'Background (optional)',
+    keyPoints: 'Prelims facts (one per line)', mainsPoints: 'Mains angle: points (one per line, optional)',
+    mainsQuestion: 'Mains angle: practice question (optional)', upscRelevance: 'Why it matters for exams',
   };
   const examsEdit = examPicker(a.tags.exams || []);
   const correctionNote = h('input', { placeholder: 'What was corrected and why (shown to readers)' });
   const editForm = h('div', { hidden: true },
-    ...Object.entries(fields).flatMap(([k, el]) => [h('label', {}, k === 'keyPoints' ? 'Key points (one per line)' : k === 'upscRelevance' ? 'Why it matters for exams' : k), el]),
+    ...Object.entries(fields).flatMap(([k, el]) => [h('label', {}, FIELD_LABELS[k] || k), el]),
     h('label', {}, 'Exams'), examsEdit,
     a.status === 'published' ? [h('label', {}, 'Correction note (only if you change the text; not needed for exams)'), correctionNote] : null,
     h('div', { class: 'row', style: 'margin-top:8px' },
       h('button', { class: 'primary', onclick: () => guarded(async () => {
         // Send only what changed. Changing only the exams isn't a correction: no note,
         // no new version, and the Hindi translation stays published.
+        const lines = (el) => el.value.split('\n').map((s) => s.trim()).filter(Boolean);
         const edited = {
           title: fields.title.value, summary: fields.summary.value, body: fields.body.value, upscRelevance: fields.upscRelevance.value,
-          keyPoints: fields.keyPoints.value.split('\n').map((s) => s.trim()).filter(Boolean),
+          background: fields.background.value.trim(),
+          keyPoints: lines(fields.keyPoints),
+          mainsAngle: { points: lines(fields.mainsPoints), question: fields.mainsQuestion.value.trim() },
         };
-        const original = { title: a.title, summary: a.summary, body: a.body, upscRelevance: a.upscRelevance || '', keyPoints: a.keyPoints || [] };
+        const original = {
+          title: a.title, summary: a.summary, body: a.body, upscRelevance: a.upscRelevance || '', keyPoints: a.keyPoints || [],
+          background: a.background || '', mainsAngle: { points: a.mainsAngle?.points || [], question: a.mainsAngle?.question || '' },
+        };
         const body = {};
         for (const [k, v] of Object.entries(edited)) if (JSON.stringify(v) !== JSON.stringify(original[k])) body[k] = v;
         const textChanged = Object.keys(body).length > 0;
@@ -252,9 +266,14 @@ async function articleView(id) {
         }) }, [h('option', { value: '' }, 'Change…'), ...[5, 4, 3, 2, 1].map((n) => h('option', { value: n }, `${n} – ${['', 'trivial (hidden)', 'marginal (hidden)', 'useful', 'important', 'must-know'][n]}`))]),
         a.importanceReason ? h('span', { class: 'muted' }, a.importanceReason) : null),
       h('h1', {}, a.title),
-      h('p', {}, h('strong', {}, 'Summary: '), a.summary),
-      h('h2', {}, 'Explainer'), ...a.body.split('\n').filter(Boolean).map((p) => h('p', {}, p)),
-      h('h2', {}, 'Key points'), h('ul', {}, (a.keyPoints || []).map((k) => h('li', {}, k))),
+      h('p', {}, h('strong', {}, 'In short: '), a.summary),
+      h('h2', {}, a.background || a.mainsAngle?.points?.length ? 'What happened' : 'Explainer'), ...a.body.split('\n').filter(Boolean).map((p) => h('p', {}, p)),
+      a.background ? [h('h2', {}, 'Background'), ...a.background.split('\n').filter(Boolean).map((p) => h('p', {}, p))] : null,
+      h('h2', {}, a.background || a.mainsAngle?.points?.length ? 'Prelims facts' : 'Key points'), h('ul', {}, (a.keyPoints || []).map((k) => h('li', {}, k))),
+      a.mainsAngle?.points?.length || a.mainsAngle?.question ? [
+        h('h2', {}, 'Mains angle'), h('ul', {}, (a.mainsAngle.points || []).map((k) => h('li', {}, k))),
+        a.mainsAngle.question ? h('p', {}, h('strong', {}, 'Practice question: '), a.mainsAngle.question) : null,
+      ] : null,
       h('h2', {}, 'Why it matters for exams'), h('p', {}, a.upscRelevance || '—'),
       editForm),
     a.mergedInto ? h('div', { class: 'panel notice' }, 'This was a duplicate and was merged into ', h('a', { href: `#/article/${a.mergedInto}` }, 'another article'), '.') : null,

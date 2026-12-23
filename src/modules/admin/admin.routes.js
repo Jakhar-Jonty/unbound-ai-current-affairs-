@@ -160,6 +160,8 @@ const articleFields = {
   eventDate: z.coerce.date(),
   factsToVerify: z.array(z.string().trim().min(1).max(500)).max(30),
   importance: z.number().int().min(1).max(5),
+  background: z.string().trim().max(3000),
+  mainsAngle: z.object({ points: z.array(z.string().trim().min(1).max(500)).max(6), question: z.string().trim().max(600) }),
 };
 
 const questionInput = z.object({
@@ -178,6 +180,8 @@ const createArticleSchema = z.object({
   factsToVerify: articleFields.factsToVerify.default([]),
   eventDate: articleFields.eventDate.optional(),
   importance: articleFields.importance.optional(),
+  background: articleFields.background.optional(),
+  mainsAngle: articleFields.mainsAngle.optional(),
   questions: z.array(questionInput).max(10).default([]),
 });
 

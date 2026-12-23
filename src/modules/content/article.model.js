@@ -47,7 +47,9 @@ const articleTranslationSchema = new mongoose.Schema(
     title: String,
     summary: String,
     body: String,
+    background: String,
     keyPoints: [String],
+    mainsAngle: { points: { type: [String], default: undefined }, question: String },
     upscRelevance: String,
     status: { type: String, enum: ['in_review', 'published'], required: true },
     sourceVersion: { type: Number, required: true },
@@ -108,6 +110,10 @@ const articleSchema = new mongoose.Schema(
       rawOutput: { type: String, select: false },
     },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    // Revision sections (articles from prompt v7 on; older ones have only body/keyPoints):
+    // body = "What happened", keyPoints = "Prelims facts", summary = "In short".
+    background: String,
+    mainsAngle: { points: { type: [String], default: undefined }, question: String },
     // Exam value from 1 (trivial) to 5 (must-know), rated by the AI or an editor.
     // Drives auto-publishing, the daily cap and "Top stories". Older articles may not have it.
     importance: { type: Number, min: 1, max: 5 },
