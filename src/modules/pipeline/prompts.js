@@ -3,7 +3,7 @@ const { z } = require('zod');
 const { EXAMS, EXAM_KEYS, GS_PAPERS, GS_PAPER_KEYS, SUBJECTS, SUBJECT_KEYS } = require('../taxonomy/taxonomy');
 
 /** Bump whenever the prompt or schema changes, so content can be traced to the prompt that made it. */
-const PROMPT_VERSION = 'exams-ca-v6';
+const PROMPT_VERSION = 'exams-ca-v7';
 
 /** How exam value is rated, shared by article generation and the backlog scoring job. */
 const IMPORTANCE_RUBRIC = `Importance: rate every relevant item from 1 to 5 for how likely it is to matter in these exams, and explain why in importanceReason (one sentence):
@@ -46,7 +46,15 @@ Not relevant: local or district news (a road, bridge, flyover or civic project i
 
 When relevant=false, fill the remaining fields with empty strings, empty arrays (including exams), importance 1, gsPaper "PRELIMS" and no questions.
 
-Writing style: neutral, factual, Indian English. Explain why the news matters for the tagged exams.
+Format: students use these articles to revise, so every article has the same sections, each with one job:
+- title: a clear headline under 14 words that names the subject (not a copy of the news headline, no clickbait).
+- summary ("In short"): 2 sentences, at most 45 words: what happened and why it matters.
+- body ("What happened"): 80 to 160 words in 1 or 2 paragraphs: the news itself, from the source.
+- background: 50 to 150 words in 1 or 2 paragraphs of static context a student needs to understand and remember the news: the concept, law, constitutional article, institution or earlier events. Empty string if the source gives nothing useful.
+- keyPoints ("Prelims facts"): 4 to 7 crisp facts worth memorising (numbers, names, articles, places, firsts, who does what), each under 20 words.
+- mainsAngle: only when upsc or state-psc is tagged: points = 2 to 5 short points on significance, issues or challenges, and way forward; question = one Mains-style practice question. Otherwise points = [] and question = "".
+- upscRelevance ("Why it matters"): 1 or 2 sentences naming the exact syllabus topics, for example "GS II: Centre–state relations; Prelims: constitutional bodies".
+Do not repeat the same fact across sections: the summary is not repeated in "What happened", and Prelims facts add detail instead of restating the summary. Write in plain, neutral Indian English with short sentences.
 
 Questions: write 3 to 5 multiple-choice questions with exactly 4 options each and exactly one correct answer. Match the style to the tagged exams: statement-based questions ("Consider the following statements… Which of the statements given above is/are correct?") for upsc and state-psc; direct one-line factual questions ("Who has been appointed…", "Which country hosted…") for ssc, railways, banking, insurance and defence. Mix both when several kinds of exam are tagged. Every question must be answerable from the explainer. The explanation must say why the correct option is right and why the others are wrong.
 
@@ -91,17 +99,27 @@ const questionJsonSchema = {
 const OUTPUT_JSON_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['relevant', 'relevanceReason', 'importance', 'importanceReason', 'title', 'summary', 'body', 'keyPoints', 'upscRelevance', 'exams', 'gsPaper', 'subjects', 'keywords', 'factsToVerify', 'questions'],
+  required: ['relevant', 'relevanceReason', 'importance', 'importanceReason', 'title', 'summary', 'body', 'background', 'keyPoints', 'mainsAngle', 'upscRelevance', 'exams', 'gsPaper', 'subjects', 'keywords', 'factsToVerify', 'questions'],
   properties: {
     relevant: { type: 'boolean' },
     relevanceReason: { type: 'string' },
     importance: { type: 'integer', description: '1 (trivial) to 5 (must-know) for exam value' },
     importanceReason: { type: 'string', description: 'One sentence on why this rating' },
     title: { type: 'string' },
-    summary: { type: 'string', description: '60–90 word summary' },
-    body: { type: 'string', description: '250–450 word explainer in plain paragraphs' },
-    keyPoints: { type: 'array', items: { type: 'string' }, description: '3 to 6 short points, at most 10' },
-    upscRelevance: { type: 'string', description: 'Why this matters for the tagged exams (which topics or sections it supports)' },
+    summary: { type: 'string', description: 'In short: 2 sentences, at most 45 words' },
+    body: { type: 'string', description: 'What happened: 80–160 words, 1–2 paragraphs' },
+    background: { type: 'string', description: 'Static background: 50–150 words, 1–2 paragraphs, or empty' },
+    keyPoints: { type: 'array', items: { type: 'string' }, description: 'Prelims facts: 4 to 7 crisp facts, each under 20 words' },
+    mainsAngle: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['points', 'question'],
+      properties: {
+        points: { type: 'array', items: { type: 'string' }, description: '2–5 points on significance, issues, way forward; [] when not upsc/state-psc' },
+        question: { type: 'string', description: 'One Mains-style practice question, or empty' },
+      },
+    },
+    upscRelevance: { type: 'string', description: 'Why it matters: 1–2 sentences naming exact syllabus topics' },
     exams: { type: 'array', items: { type: 'string', enum: EXAM_KEYS }, description: 'Exams this is useful for, most relevant first' },
     gsPaper: { type: 'string', enum: GS_PAPER_KEYS },
     subjects: { type: 'array', items: { type: 'string', enum: SUBJECT_KEYS }, description: '1 to 3 subjects, most relevant first' },
@@ -153,6 +171,8 @@ const generatedOutput = z.discriminatedUnion('relevant', [
     title: z.string().trim().min(5).max(200),
     summary: z.string().trim().min(20),
     body: z.string().trim().min(50),
+    background: z.string().trim().max(3000).default(''),
+    mainsAngle: z.object({ points: z.array(z.string().trim().min(1)).max(6), question: z.string().trim().max(600) }).default({ points: [], question: '' }),
     keyPoints: z.array(z.string().trim().min(1)).min(1).max(10),
     upscRelevance: z.string().trim().min(10),
     exams: z.array(z.enum(EXAM_KEYS)).min(1).max(EXAM_KEYS.length),
@@ -190,6 +210,13 @@ function parseGeneratedOutput(input) {
   data.exams = [...new Set((Array.isArray(data.exams) ? data.exams : []).filter((e) => EXAM_KEYS.includes(e)))];
   if (!data.exams.length) data.exams = ['upsc', 'state-psc'];
   if (Array.isArray(data.keyPoints)) data.keyPoints = data.keyPoints.slice(0, 10);
+  // Optional sections: tidy shape so a small slip doesn't fail the article.
+  if (typeof data.background !== 'string') data.background = '';
+  const ma = data.mainsAngle && typeof data.mainsAngle === 'object' ? data.mainsAngle : {};
+  data.mainsAngle = {
+    points: (Array.isArray(ma.points) ? ma.points : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 6),
+    question: typeof ma.question === 'string' ? ma.question : '',
+  };
   // Importance as a whole number from 1 to 5 (some providers return "4" or 4.0).
   // A missing rating becomes 3: kept, but it waits for an editor instead of auto-publishing.
   const imp = Number(data.importance);

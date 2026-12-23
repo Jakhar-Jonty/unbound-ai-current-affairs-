@@ -484,6 +484,12 @@ const D = {
 
   // ---------- article ----------
   'art.keyPoints': ['Key points', 'मुख्य बिंदु'],
+  'art.inShort': ['In short', 'संक्षेप में'],
+  'art.whatHappened': ['What happened', 'क्या हुआ'],
+  'art.background': ['Background', 'पृष्ठभूमि'],
+  'art.prelimsFacts': ['Prelims facts', 'प्रारंभिक परीक्षा के तथ्य'],
+  'art.mainsAngle': ['Mains angle', 'मुख्य परीक्षा के लिए'],
+  'art.practiceQuestion': ['Practice question', 'अभ्यास प्रश्न'],
   'art.explainer': ['Explainer', 'विस्तार से'],
   'art.whyExams': ['WHY IT MATTERS FOR EXAMS', 'परीक्षाओं के लिए महत्व'],
   'art.usefulFor': ['Useful for', 'इनके लिए उपयोगी'],

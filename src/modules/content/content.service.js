@@ -4,7 +4,7 @@ const { ArticleRevision } = require('./articleRevision.model');
 const { slugify } = require('../../lib/text');
 const { articleText } = require('./i18n');
 
-const EDITABLE_FIELDS = ['title', 'summary', 'body', 'keyPoints', 'upscRelevance', 'tags', 'sources', 'eventDate'];
+const EDITABLE_FIELDS = ['title', 'summary', 'body', 'background', 'keyPoints', 'mainsAngle', 'upscRelevance', 'tags', 'sources', 'eventDate'];
 
 async function uniqueSlug(title) {
   const base = slugify(title) || 'article';
@@ -30,7 +30,7 @@ async function recordRevision(article, { reason, userId } = {}) {
 
 /** Estimated reading time at 200 words a minute (at least 1 minute). */
 function readingMinutes(a) {
-  const text = [a.summary, a.body, ...(a.keyPoints || []), a.upscRelevance].filter(Boolean).join(' ');
+  const text = [a.summary, a.body, a.background, ...(a.keyPoints || []), ...(a.mainsAngle?.points || []), a.mainsAngle?.question, a.upscRelevance].filter(Boolean).join(' ');
   const words = text.split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.round(words / 200));
 }
@@ -61,7 +61,9 @@ function toPublicDetail(a, lang = 'en') {
   return {
     ...toListItem(a, lang),
     body: t.body,
+    background: t.background || undefined,
     keyPoints: t.keyPoints,
+    mainsAngle: t.mainsAngle?.points?.length || t.mainsAngle?.question ? { points: t.mainsAngle.points || [], question: t.mainsAngle.question || '' } : undefined,
     upscRelevance: t.upscRelevance,
     sources: (a.sources || []).map((s) => ({ url: s.url, publisher: s.publisher, title: s.title, publishedAt: s.publishedAt })),
     corrections: (a.corrections || []).map((c) => ({ note: c.note, version: c.version, at: c.at })),

@@ -2,7 +2,7 @@
 const { z } = require('zod');
 
 /** Bump whenever the translation prompt or schema changes. */
-const TRANSLATE_PROMPT_VERSION = 'exams-hi-v3';
+const TRANSLATE_PROMPT_VERSION = 'exams-hi-v4';
 
 const TRANSLATE_SYSTEM_PROMPT = `You translate editor-approved English study material into Hindi for Hindi-medium aspirants of Indian competitive exams (UPSC, State PSC, SSC, Railways, Banking, Insurance, Defence).
 
@@ -16,6 +16,8 @@ Rules:
 - Common abbreviations (RBI, GDP, UPSC, ISRO) may stay in Latin letters.
 - body: keep the same paragraphs. Each English paragraph becomes one Hindi paragraph, and paragraphs stay separated by line breaks exactly as in the English. Never merge paragraphs.
 - keyPoints: the same number of points, in the same order.
+- background: same paragraph rule as body; if the English is empty, return an empty string.
+- mainsAngle: the same number of points, in the same order, and the question; if the English is empty, return empty.
 - Questions: translate the stem, every option and the explanation. Keep the options in exactly the same order. Keep statement numbering (1., 2., 3.) and references such as "1 and 2 only" or "option A" exactly, so the answer key stays correct.
 
 Return JSON matching the schema.`;
@@ -23,12 +25,22 @@ Return JSON matching the schema.`;
 const articleSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['title', 'summary', 'body', 'keyPoints', 'upscRelevance'],
+  required: ['title', 'summary', 'body', 'background', 'keyPoints', 'mainsAngle', 'upscRelevance'],
   properties: {
     title: { type: 'string' },
     summary: { type: 'string' },
     body: { type: 'string' },
+    background: { type: 'string', description: 'Empty when the English is empty' },
     keyPoints: { type: 'array', items: { type: 'string' }, description: 'Same number of points as the English, same order' },
+    mainsAngle: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['points', 'question'],
+      properties: {
+        points: { type: 'array', items: { type: 'string' }, description: 'Same number of points as the English, same order' },
+        question: { type: 'string' },
+      },
+    },
     upscRelevance: { type: 'string' },
   },
 };
@@ -60,7 +72,13 @@ function translationJsonSchema({ includeArticle }) {
 function buildTranslatePrompt({ article, includeArticle, questions }) {
   const input = {
     ...(includeArticle
-      ? { article: { title: article.title, summary: article.summary, body: article.body, keyPoints: article.keyPoints, upscRelevance: article.upscRelevance } }
+      ? {
+        article: {
+          title: article.title, summary: article.summary, body: article.body, background: article.background || '',
+          keyPoints: article.keyPoints, mainsAngle: { points: article.mainsAngle?.points || [], question: article.mainsAngle?.question || '' },
+          upscRelevance: article.upscRelevance,
+        },
+      }
       : { context: { title: article.title, summary: article.summary, note: 'For context only; do not translate.' } }),
     questions: questions.map((q) => ({ id: String(q._id), stem: q.stem, options: q.options, explanation: q.explanation })),
   };
@@ -99,15 +117,31 @@ function validateTranslation(data, { article, includeArticle, questions }) {
   const out = { article: null, questions: [] };
   if (includeArticle) {
     const a = data?.article;
+    const enBackground = article.background || '';
+    const enMains = { points: article.mainsAngle?.points || [], question: article.mainsAngle?.question || '' };
     const shape = z.object({
       title: hindiText(3), summary: hindiText(10), body: hindiText(30),
-      keyPoints: z.array(z.string().trim().min(1)), upscRelevance: hindiText(5),
+      // Optional sections: Hindi required only when the English has them.
+      background: enBackground ? hindiText(20) : z.string().optional().transform(() => ''),
+      keyPoints: z.array(z.string().trim().min(1)),
+      mainsAngle: z.object({
+        points: z.array(z.string().trim().min(1)),
+        question: enMains.question ? hindiText(10) : z.string().optional().transform(() => ''),
+      }).optional().transform((m) => m || { points: [], question: '' }),
+      upscRelevance: hindiText(5),
     }).safeParse(a);
     if (!shape.success) errors.push(`article: ${shape.error.issues[0].path.join('.')} ${shape.error.issues[0].message}`);
     else if (shape.data.keyPoints.length !== (article.keyPoints || []).length) errors.push(`article.keyPoints: expected ${(article.keyPoints || []).length}, got ${shape.data.keyPoints.length}`);
+    else if (shape.data.mainsAngle.points.length !== enMains.points.length) errors.push(`article.mainsAngle.points: expected ${enMains.points.length}, got ${shape.data.mainsAngle.points.length}`);
     else if (paragraphs(shape.data.body).length !== paragraphs(article.body).length) errors.push(`article.body: expected ${paragraphs(article.body).length} paragraphs, got ${paragraphs(shape.data.body).length}`);
+    else if (paragraphs(shape.data.background).length !== paragraphs(enBackground).length) errors.push(`article.background: expected ${paragraphs(enBackground).length} paragraphs, got ${paragraphs(shape.data.background).length}`);
     else {
-      for (const f of ['title', 'summary', 'body', 'upscRelevance']) {
+      const mainsMisses = [
+        ...missingNumbers(enMains.question, shape.data.mainsAngle.question).map((n) => `question ${n}`),
+        ...enMains.points.flatMap((p, i) => missingNumbers(p, shape.data.mainsAngle.points[i]).map((n) => `point ${i + 1} ${n}`)),
+      ];
+      if (mainsMisses.length) errors.push(`article.mainsAngle: numbers missing in Hindi: ${mainsMisses.join(', ')}`);
+      for (const f of ['title', 'summary', 'body', 'background', 'upscRelevance']) {
         const miss = missingNumbers(article[f] || '', shape.data[f]);
         if (miss.length) errors.push(`article.${f}: numbers missing in Hindi: ${miss.join(', ')}`);
       }

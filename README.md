@@ -45,6 +45,23 @@ AI-generated content is the main risk in a current affairs product, so the pipel
 - **Past scores stay fixed.** Quiz attempts store the answer key and question version at the time of the attempt. A later answer-key fix is flagged on the result screen but doesn't change the past score.
 - **Audit log.** Every editorial and admin action is recorded with who did it and when.
 
+### Article format (revision notes)
+
+New articles (prompt `exams-ca-v7`) follow one structure, each section with one job, so students can revise quickly:
+
+| Section | Field | Content |
+|---|---|---|
+| In short | `summary` | 2 sentences, at most 45 words |
+| What happened | `body` | 80–160 words, from the source |
+| Background | `background` | 50–150 words of static context (concept, law, constitutional article, institution); optional |
+| Prelims facts | `keyPoints` | 4–7 crisp facts to memorise |
+| Mains angle | `mainsAngle.points`, `mainsAngle.question` | significance, issues, way forward, and a practice question (UPSC and State PSC stories only) |
+| Why it matters | `upscRelevance` | the exact syllabus topics |
+
+- **Hindi:** the translation (`exams-hi-v4`) covers the new sections with the same checks: paragraph counts, point counts, and every number carried over.
+- **Older articles:** they have only `body` and `keyPoints`, and the app shows them in the earlier "Key points / Explainer" layout.
+- **Editing:** editors can edit every section in the admin panel.
+
 ### Story selection (importance)
 
 Every story gets an **importance rating from 1 to 5** for exam value, from the AI (with a one-line reason) or an editor:

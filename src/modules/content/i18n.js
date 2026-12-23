@@ -25,9 +25,9 @@ function articleText(a, lang = 'en') {
   const hindiAvailable = isServable(a, 'hi');
   if (lang === 'hi' && hindiAvailable) {
     const t = a.translations.hi;
-    return { title: t.title, summary: t.summary, body: t.body, keyPoints: t.keyPoints, upscRelevance: t.upscRelevance, lang: 'hi', hindiAvailable };
+    return { title: t.title, summary: t.summary, body: t.body, background: t.background, keyPoints: t.keyPoints, mainsAngle: t.mainsAngle, upscRelevance: t.upscRelevance, lang: 'hi', hindiAvailable };
   }
-  return { title: a.title, summary: a.summary, body: a.body, keyPoints: a.keyPoints, upscRelevance: a.upscRelevance, lang: 'en', hindiAvailable };
+  return { title: a.title, summary: a.summary, body: a.body, background: a.background, keyPoints: a.keyPoints, mainsAngle: a.mainsAngle, upscRelevance: a.upscRelevance, lang: 'en', hindiAvailable };
 }
 
 /** Question text in the requested language: { stem, options, explanation, lang }. Options keep their order. */
