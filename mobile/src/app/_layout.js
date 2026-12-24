@@ -15,6 +15,7 @@ import { compareVersions } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { useTheme } from '../theme';
 import { Empty, Button } from '../components/ui';
+import FeedbackPrompt from '../components/FeedbackPrompt';
 
 // Tabs sit under every other screen, so modals (sign-in, Premium) open over them
 // even when the app is opened straight on one of those routes.
@@ -134,7 +135,9 @@ function RootStack() {
           <Stack.Screen name="account/delete" options={{ title: t('titles.delete') }} />
           <Stack.Screen name="briefing" options={{ title: t('titles.briefing') }} />
           <Stack.Screen name="account/notifications" options={{ title: t('titles.notifications') }} />
+          <Stack.Screen name="account/suggest" options={{ title: t('titles.suggest') }} />
         </Stack>
+        <FeedbackPrompt />
       </VersionGate>
     </View>
   );

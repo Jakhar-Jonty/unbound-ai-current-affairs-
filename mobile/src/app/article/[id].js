@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useArticle, useRelated } from '../../lib/queries';
 import { saveProgress } from '../../lib/reading';
+import { noteArticleRead } from '../../lib/feedbackPrompt';
 import { formatDate } from '../../lib/format';
 import { useTheme, spacing, radius } from '../../theme';
 import BookmarkButton from '../../components/BookmarkButton';
@@ -14,6 +15,7 @@ import { tap } from '../../lib/haptics';
 import ArticleCard, { ArticleMeta } from '../../components/ArticleCard';
 import { examLabel } from '../../lib/subjects';
 import LanguageSwitch from '../../components/LanguageSwitch';
+import ArticleFeedback from '../../components/ArticleFeedback';
 import { errorText, useT } from '../../lib/i18n';
 import { Card, Divider, ErrorView, Loading, OfflineNote, Screen, SectionTitle, T } from '../../components/ui';
 
@@ -32,6 +34,7 @@ export default function ArticleScreen() {
     const max = Math.max(1, contentSize.height - layoutMeasurement.height);
     const p = Math.min(1, Math.max(0, contentOffset.y / max));
     progress.setValue(p);
+    if (p >= 0.5) noteArticleRead();
     if (a && Math.abs(p - lastSaved.current) >= 0.05) {
       lastSaved.current = p;
       saveProgress(a, p);
@@ -221,6 +224,7 @@ export default function ArticleScreen() {
             {s.publisher ? `${s.publisher}: ` : ''}{s.title || s.url}
           </T>
         ))}
+        {retracted ? null : <ArticleFeedback articleId={a.id} offline={a.offline} />}
         {related?.length ? (
           <>
             <Divider />

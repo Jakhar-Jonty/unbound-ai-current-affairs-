@@ -37,6 +37,8 @@ const en = {
       { h: '2. What we collect', ul: [
         '<b>Account:</b> name, email address, and a password (stored only as a secure hash). If you sign in with Google or Apple, we receive your name, email and an account ID from them. Apple may give us a relay email instead of your real one.',
         '<b>Your activity in the app:</b> quiz and mock-test answers, scores, times and ranks; practice answers; bookmarks; streaks.',
+        '<b>Article ratings and comments:</b> if you rate an article, your rating (1–5 stars), any comment you write, and the article and language. Only our editorial team sees them, to improve the articles; they are never shown to other users.',
+        '<b>Suggestions:</b> messages you send through the suggestion box, and your answers (rating and comment) to the occasional “How useful is the app?” question, with their type, the app version and your phone platform (Android or iOS). Only our team reads them.',
         '<b>Settings:</b> preferred language, subjects you follow, notification choices, and whether you appear on the leaderboard.',
         '<b>Push notification token:</b> if you allow notifications, a device token so we can send reminders, plus the device platform (Android or iOS).',
         '<b>Payments (Premium only):</b> plan, subscription status, dates and Razorpay payment and subscription IDs. Card, UPI and bank details go directly to Razorpay; we never see or store them.',
@@ -78,7 +80,7 @@ const en = {
         'Subscription and payment records: kept after account deletion for as long as tax and accounting laws require (generally 8 years), without your quiz history or other activity.',
       ] },
       { h: '9. Deleting your account', p: [
-        `In the app: Profile → Delete account. On the web: <a href="/delete-account">${v.base}/delete-account</a>, where we email you a code to confirm. Deletion is immediate and permanent: your account, quiz and mock-test history, practice answers, bookmarks, settings and notification tokens are erased. Any active subscription is cancelled first. Copies in backups are overwritten within 30 days.`,
+        `In the app: Profile → Delete account. On the web: <a href="/delete-account">${v.base}/delete-account</a>, where we email you a code to confirm. Deletion is immediate and permanent: your account, quiz and mock-test history, practice answers, bookmarks, article ratings and comments, suggestions, settings and notification tokens are erased. Any active subscription is cancelled first. Copies in backups are overwritten within 30 days.`,
       ] },
       { h: '10. Your rights', p: [
         `You can access and correct your data in the app, withdraw consent for notifications in Profile or your phone settings, delete your account, and nominate someone to act for you. For anything else, or to raise a concern, write to ${v.email}. If you are not satisfied with our answer you may complain to the Data Protection Board of India.`,
@@ -176,7 +178,7 @@ const en = {
       { h: 'What gets deleted', ul: [
         'Your account: name, email and password or Google/Apple sign-in.',
         'Quiz, mock-test and practice history, scores, streaks and leaderboard entries.',
-        'Bookmarks, settings and notification tokens.',
+        'Bookmarks, article ratings and comments, suggestions, settings and notification tokens.',
       ] },
       { h: 'What we keep', p: [
         'If you subscribed to Premium, the subscription and payment records (plan, dates, Razorpay IDs) are kept as long as tax law requires, without any of your activity. Any active subscription is cancelled first. Backups are overwritten within 30 days.',
@@ -226,6 +228,8 @@ const hi = {
       { h: '2. हम क्या लेते हैं', ul: [
         '<b>खाता:</b> नाम, ईमेल पता और पासवर्ड (केवल सुरक्षित हैश के रूप में)। Google या Apple से साइन इन करने पर उनसे आपका नाम, ईमेल और एक खाता ID मिलती है। Apple आपके असली ईमेल के बजाय रिले ईमेल दे सकता है।',
         '<b>ऐप में आपकी गतिविधि:</b> क्विज़ और मॉक टेस्ट के उत्तर, अंक, समय और रैंक; अभ्यास के उत्तर; बुकमार्क; स्ट्रीक।',
+        '<b>लेखों की रेटिंग और टिप्पणियाँ:</b> यदि आप किसी लेख को रेट करते हैं, तो आपकी रेटिंग (1–5 स्टार), आपकी लिखी टिप्पणी, और लेख व भाषा। इन्हें केवल हमारी संपादकीय टीम लेखों को बेहतर बनाने के लिए देखती है; ये दूसरे उपयोगकर्ताओं को कभी नहीं दिखाई जातीं।',
+        '<b>सुझाव:</b> सुझाव बॉक्स से भेजे गए आपके संदेश, और कभी-कभी पूछे जाने वाले “ऐप कितना उपयोगी है?” प्रश्न के आपके जवाब (रेटिंग और टिप्पणी), उनका प्रकार, ऐप का संस्करण और आपके फ़ोन का प्लेटफ़ॉर्म (Android या iOS)। इन्हें केवल हमारी टीम पढ़ती है।',
         '<b>सेटिंग्स:</b> भाषा, आपके चुने विषय, सूचना विकल्प, और लीडरबोर्ड पर दिखना है या नहीं।',
         '<b>पुश सूचना टोकन:</b> सूचनाओं की अनुमति देने पर एक डिवाइस टोकन ताकि हम रिमाइंडर भेज सकें, और डिवाइस प्लेटफ़ॉर्म (Android या iOS)।',
         '<b>भुगतान (केवल प्रीमियम):</b> प्लान, सब्सक्रिप्शन स्थिति, तिथियाँ और Razorpay भुगतान व सब्सक्रिप्शन ID। कार्ड, UPI और बैंक विवरण सीधे Razorpay को जाते हैं; हम इन्हें कभी नहीं देखते या रखते।',
@@ -267,7 +271,7 @@ const hi = {
         'सब्सक्रिप्शन और भुगतान रिकॉर्ड: खाता हटाने के बाद भी कर और लेखा क़ानूनों के अनुसार (सामान्यतः 8 वर्ष), आपके क्विज़ इतिहास या अन्य गतिविधि के बिना।',
       ] },
       { h: '9. खाता हटाना', p: [
-        `ऐप में: प्रोफ़ाइल → खाता हटाएँ। वेब पर: <a href="/delete-account?lang=hi">${v.base}/delete-account</a>, जहाँ पुष्टि के लिए हम आपको एक कोड ईमेल करते हैं। खाता तुरंत और स्थायी रूप से हटता है: आपका खाता, क्विज़ और मॉक टेस्ट इतिहास, अभ्यास उत्तर, बुकमार्क, सेटिंग्स और सूचना टोकन मिटा दिए जाते हैं। चालू सब्सक्रिप्शन पहले रद्द किया जाता है। बैकअप की प्रतियाँ 30 दिन में मिट जाती हैं।`,
+        `ऐप में: प्रोफ़ाइल → खाता हटाएँ। वेब पर: <a href="/delete-account?lang=hi">${v.base}/delete-account</a>, जहाँ पुष्टि के लिए हम आपको एक कोड ईमेल करते हैं। खाता तुरंत और स्थायी रूप से हटता है: आपका खाता, क्विज़ और मॉक टेस्ट इतिहास, अभ्यास उत्तर, बुकमार्क, लेखों की रेटिंग और टिप्पणियाँ, सुझाव, सेटिंग्स और सूचना टोकन मिटा दिए जाते हैं। चालू सब्सक्रिप्शन पहले रद्द किया जाता है। बैकअप की प्रतियाँ 30 दिन में मिट जाती हैं।`,
       ] },
       { h: '10. आपके अधिकार', p: [
         `आप ऐप में अपना डेटा देख और सुधार सकते हैं, प्रोफ़ाइल या फ़ोन की सेटिंग में सूचनाओं की सहमति वापस ले सकते हैं, खाता हटा सकते हैं, और अपनी ओर से किसी को नामित कर सकते हैं। अन्य किसी बात या शिकायत के लिए ${v.email} पर लिखें। हमारे उत्तर से संतुष्ट न होने पर आप भारतीय डेटा संरक्षण बोर्ड में शिकायत कर सकते हैं।`,
@@ -365,7 +369,7 @@ const hi = {
       { h: 'क्या हटेगा', ul: [
         'आपका खाता: नाम, ईमेल और पासवर्ड या Google/Apple साइन-इन।',
         'क्विज़, मॉक टेस्ट और अभ्यास का इतिहास, अंक, स्ट्रीक और लीडरबोर्ड प्रविष्टियाँ।',
-        'बुकमार्क, सेटिंग्स और सूचना टोकन।',
+        'बुकमार्क, लेखों की रेटिंग और टिप्पणियाँ, सुझाव, सेटिंग्स और सूचना टोकन।',
       ] },
       { h: 'क्या रखा जाएगा', p: [
         'प्रीमियम लिया हो तो सब्सक्रिप्शन और भुगतान रिकॉर्ड (प्लान, तिथियाँ, Razorpay ID) कर क़ानून के अनुसार रखे जाते हैं, आपकी किसी गतिविधि के बिना। चालू सब्सक्रिप्शन पहले रद्द होता है। बैकअप 30 दिन में मिट जाते हैं।',

@@ -22,6 +22,7 @@ const { Bookmark } = require('../src/modules/bookmarks/bookmark.model');
 const { PracticeAnswer } = require('../src/modules/practice/practice.model');
 const { User } = require('../src/modules/users/user.model');
 const { approveArticle } = require('../src/modules/admin/editorial.service');
+const { ArticleFeedback } = require('../src/modules/feedback/feedback.model');
 const demoArticles = require('./demo/articles');
 
 const DEMO_PROVIDER = 'demo';
@@ -47,7 +48,8 @@ async function reset({ log = console.log } = {}) {
     Question.deleteMany({ _id: { $in: questionIds } }),
     ArticleRevision.deleteMany({ article: { $in: articleIds } }),
     Article.deleteMany({ _id: { $in: articleIds } }),
-    ...(user ? [Attempt.deleteMany({ user: user._id }), Bookmark.deleteMany({ user: user._id }), PracticeAnswer.deleteMany({ user: user._id }), User.deleteOne({ _id: user._id })] : []),
+    ArticleFeedback.deleteMany({ article: { $in: articleIds } }),
+    ...(user ? [Attempt.deleteMany({ user: user._id }), Bookmark.deleteMany({ user: user._id }), PracticeAnswer.deleteMany({ user: user._id }), ArticleFeedback.deleteMany({ user: user._id }), User.deleteOne({ _id: user._id })] : []),
   ]);
   const skipped = quizzes.length - quizIds.length;
   log(`Removed ${results[6].deletedCount} demo articles, ${results[4].deletedCount} questions, ${results[1].deletedCount} quizzes${user ? ' and the demo user' : ''}.`);

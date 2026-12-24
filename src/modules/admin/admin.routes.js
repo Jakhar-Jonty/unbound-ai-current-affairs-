@@ -23,6 +23,7 @@ const { similarTo } = require('../pipeline/similarity');
 const router = express.Router();
 router.use(requireAuth, requireRole('editor'));
 const adminOnly = requireRole('admin');
+router.use(require('../feedback/feedback.admin.routes'));
 
 const idParam = (req) => objectId.parse(req.params.id);
 
@@ -32,7 +33,13 @@ router.get('/settings', async (_req, res) => {
   res.json({ settings: await require('../settings/settings').getSettings() });
 });
 
-router.patch('/settings', adminOnly, validate(z.object({ autoPublish: z.boolean().optional() })), async (req, res) => {
+const feedbackPromptSchema = z.object({
+  enabled: z.boolean(),
+  intervalDays: z.number().int().min(1).max(30),
+  until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD').nullable(),
+});
+
+router.patch('/settings', adminOnly, validate(z.object({ autoPublish: z.boolean().optional(), feedbackPrompt: feedbackPromptSchema.optional() })), async (req, res) => {
   const settings = await require('../settings/settings').updateSettings(req.valid.body, { userId: req.user._id });
   await audit(req, 'settings.update', 'Setting', null, req.valid.body);
   res.json({ settings });

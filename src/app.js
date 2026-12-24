@@ -49,19 +49,23 @@ function createApp() {
 
   const v1 = express.Router();
   // Lets the mobile app force an update when the API needs a newer client.
-  v1.get('/meta', (_req, res) => {
+  v1.get('/meta', async (_req, res) => {
+    const settings = require('./modules/settings/settings');
+    const feedbackPrompt = settings.feedbackPromptForApp(await settings.getSetting('feedbackPrompt').catch(() => null));
     res.json({
       minAppVersion: config.app.minVersion,
       latestAppVersion: config.app.latestVersion,
       timezone: config.timezone,
       premium: { enabled: config.premium.enabled },
       signIn: { google: config.oauth.googleClientIds.length > 0, apple: config.oauth.appleClientIds.length > 0 },
+      feedbackPrompt,
     });
   });
   v1.use('/auth', require('./modules/users/auth.routes'));
   v1.use(require('./modules/content/content.routes'));
   v1.use(require('./modules/quiz/quiz.routes'));
   v1.use(require('./modules/bookmarks/bookmark.routes'));
+  v1.use(require('./modules/feedback/feedback.routes'));
   v1.use(require('./modules/notifications/notification.routes'));
   v1.use(require('./modules/leaderboard/leaderboard.routes'));
   v1.use(require('./modules/practice/practice.routes'));

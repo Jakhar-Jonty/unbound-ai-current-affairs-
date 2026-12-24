@@ -57,7 +57,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       {loading ? <ActivityIndicator color={styles.fg} /> : (
         <>
           {icon ? <Ionicons name={icon} size={18} color={styles.fg} /> : null}
-          <Text style={[type.heading, { color: styles.fg }]}>{title}</Text>
+          <Text numberOfLines={1} style={[type.heading, { color: styles.fg }]}>{title}</Text>
         </>
       )}
     </Pressable>

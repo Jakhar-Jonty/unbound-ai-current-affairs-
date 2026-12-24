@@ -3,6 +3,8 @@ const { User } = require('./user.model');
 const { OneTimeCode, issueCode, consumeCode } = require('./codes');
 const { Attempt, QuizStart } = require('../quiz/attempt.model');
 const { Bookmark } = require('../bookmarks/bookmark.model');
+const { ArticleFeedback } = require('../feedback/feedback.model');
+const { Suggestion } = require('../feedback/suggestion.model');
 const { DeviceToken } = require('../notifications/deviceToken.model');
 const { PracticeAnswer } = require('../practice/practice.model');
 const { sendMail } = require('../../lib/mailer');
@@ -27,6 +29,8 @@ async function deleteAccount(user) {
     Attempt.deleteMany({ user: uid }),
     QuizStart.deleteMany({ user: uid }),
     Bookmark.deleteMany({ user: uid }),
+    ArticleFeedback.deleteMany({ user: uid }),
+    Suggestion.deleteMany({ user: uid }),
     DeviceToken.deleteMany({ user: uid }),
     OneTimeCode.deleteMany({ user: uid }),
     PracticeAnswer.deleteMany({ user: uid }),
@@ -48,7 +52,7 @@ async function requestDeletion(email) {
   await sendMail({
     to: user.email,
     subject: `${code} is your account deletion code`,
-    text: `Hi ${user.name},\n\nSomeone asked to delete your ${config.legal.appName} account. Your code is ${code}. It expires in 15 minutes.\n\nEntering it permanently deletes your account, quiz history, bookmarks and settings. This can't be undone.\n\nIf this wasn't you, ignore this email and nothing will change.`,
+    text: `Hi ${user.name},\n\nSomeone asked to delete your ${config.legal.appName} account. Your code is ${code}. It expires in 15 minutes.\n\nEntering it permanently deletes your account, quiz history, bookmarks, article ratings and settings. This can't be undone.\n\nIf this wasn't you, ignore this email and nothing will change.`,
   });
 }
 
