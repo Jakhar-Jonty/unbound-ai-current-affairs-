@@ -14,6 +14,7 @@ import { tap } from '../../lib/haptics';
 import ArticleCard, { ArticleMeta } from '../../components/ArticleCard';
 import { examLabel } from '../../lib/subjects';
 import LanguageSwitch from '../../components/LanguageSwitch';
+import ArticleFeedback from '../../components/ArticleFeedback';
 import { errorText, useT } from '../../lib/i18n';
 import { Card, Divider, ErrorView, Loading, OfflineNote, Screen, SectionTitle, T } from '../../components/ui';
 
@@ -221,6 +222,7 @@ export default function ArticleScreen() {
             {s.publisher ? `${s.publisher}: ` : ''}{s.title || s.url}
           </T>
         ))}
+        {retracted ? null : <ArticleFeedback articleId={a.id} offline={a.offline} />}
         {related?.length ? (
           <>
             <Divider />

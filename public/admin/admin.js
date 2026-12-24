@@ -114,6 +114,90 @@ function importanceLabel(n) {
   return h('span', { class: n >= 4 ? 'importance high' : 'importance', title: `Importance ${n} of 5` }, `${'★'.repeat(n)}${'☆'.repeat(5 - n)}`);
 }
 
+/** "★★☆☆☆" for a reader rating, or "4.2 ★" for an average. */
+const stars = (n) => `${'★'.repeat(n)}${'☆'.repeat(5 - n)}`;
+function avgLabel(avg) {
+  if (avg === null || avg === undefined) return h('span', { class: 'muted' }, '—');
+  return h('span', { class: avg <= 2.5 ? 'rating low' : 'rating', title: `Average ${avg} of 5` }, `${avg.toFixed(1)} ★`);
+}
+
+function feedbackRow(f, withArticle) {
+  return h('tr', {},
+    h('td', { class: 'importance high', style: 'white-space:nowrap' }, stars(f.rating)),
+    h('td', {},
+      withArticle && f.article ? h('div', {}, h('a', { href: `#/article/${f.article._id}` }, f.article.title)) : null,
+      f.comment ? h('div', { lang: f.lang === 'hi' ? 'hi' : undefined, style: 'white-space:pre-wrap' }, f.comment) : h('span', { class: 'muted' }, 'No comment')),
+    h('td', { class: 'muted', style: 'white-space:nowrap' }, `${f.reader.name} · ${f.lang === 'hi' ? 'Hindi' : 'English'}${f.articleVersion ? ` · v${f.articleVersion}` : ''}`, h('div', {}, fmt(f.updatedAt))));
+}
+
+/** Ratings and comments on one article, shown on its page. */
+function articleFeedbackPanel(fb) {
+  if (!fb) return null;
+  return h('div', { class: 'panel' },
+    h('div', { class: 'row', style: 'justify-content:space-between' },
+      h('h1', {}, `Reader feedback (${fb.count})`), fb.count ? h('strong', {}, 'Average ', avgLabel(fb.avg)) : null),
+    fb.items.length
+      ? h('table', {}, h('tbody', {}, fb.items.map((f) => feedbackRow(f, false))))
+      : h('p', { class: 'muted' }, 'No ratings yet.'));
+}
+
+/** All reader ratings: overall numbers, articles by average, and the latest comments. */
+async function feedbackView() {
+  const params = new URLSearchParams(location.hash.split('?')[1] || '');
+  const sort = params.get('sort') || 'lowest';
+  const days = params.get('days') || '30';
+  const minRatings = params.get('min') || '1';
+  const go = (changes) => {
+    const p = new URLSearchParams({ sort, days, min: minRatings, ...changes });
+    location.hash = `#/feedback?${p}`;
+  };
+  const [{ overall, items, total }, comments] = await Promise.all([
+    api(`/admin/feedback?sort=${sort}&days=${days}&minRatings=${minRatings}&limit=50`),
+    api(`/admin/feedback/comments?days=${days}&limit=30`),
+  ]);
+  const select = (value, options, onchange, label) => h('select', { 'aria-label': label, style: 'width:auto', onchange: (e) => onchange(e.target.value) },
+    options.map(([v, text]) => h('option', { value: v, selected: v === value }, text)));
+  const maxBar = Math.max(1, ...Object.values(overall.distribution));
+  return h('div', {},
+    h('div', { class: 'panel' },
+      h('div', { class: 'row', style: 'justify-content:space-between' },
+        h('h1', {}, 'Reader feedback'),
+        h('div', { class: 'row' },
+          select(days, [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['0', 'All time']], (v) => go({ days: v }), 'Period'))),
+      overall.count ? h('div', { class: 'row', style: 'align-items:flex-start;gap:32px' },
+        h('div', {}, h('div', { style: 'font-size:32px;font-weight:700' }, avgLabel(overall.avg)),
+          h('div', { class: 'muted' }, `${overall.count} ratings · ${overall.comments} with a comment`)),
+        h('table', { style: 'width:auto' }, h('tbody', {}, [5, 4, 3, 2, 1].map((r) => h('tr', {},
+          h('td', { class: 'importance high', style: 'padding:2px 8px' }, stars(r)),
+          h('td', { style: 'padding:2px 8px;width:200px' }, h('div', { class: 'bar', style: `width:${Math.round((overall.distribution[r] / maxBar) * 100)}%` })),
+          h('td', { class: 'muted', style: 'padding:2px 8px' }, String(overall.distribution[r])))))))
+        : h('p', { class: 'muted' }, 'No ratings in this period yet. Signed-in readers can rate articles at the end of each article in the app (from version 1.1.0).')),
+    h('div', { class: 'panel' },
+      h('div', { class: 'row', style: 'justify-content:space-between' },
+        h('h1', {}, `Articles (${total})`),
+        h('div', { class: 'row' },
+          select(sort, [['lowest', 'Lowest rated first'], ['highest', 'Highest rated first'], ['most', 'Most ratings'], ['recent', 'Recently rated']], (v) => go({ sort: v }), 'Sort'),
+          select(minRatings, [['1', 'Any number of ratings'], ['3', 'At least 3 ratings'], ['5', 'At least 5 ratings'], ['10', 'At least 10 ratings']], (v) => go({ min: v }), 'Minimum ratings'))),
+      items.length ? h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}, 'Article'), h('th', {}, 'Average'), h('th', {}, 'Ratings'), h('th', {}, '1–2 ★'), h('th', {}, 'Comments'), h('th', {}, 'Importance'), h('th', {}, 'Last rated'))),
+        h('tbody', {}, items.map((r) => h('tr', {},
+          h('td', {}, r.article.title ? h('a', { href: `#/article/${r.article._id}` }, r.article.title) : h('span', { class: 'muted' }, 'Deleted article'),
+            r.article.status && r.article.status !== 'published' ? h('span', { style: 'margin-left:6px' }, badge(r.article.status)) : null,
+            r.article.auto ? h('span', { class: 'muted', title: 'Published automatically, not reviewed by an editor' }, ' auto') : null),
+          h('td', {}, avgLabel(r.avg)),
+          h('td', { class: 'muted' }, String(r.count)),
+          h('td', { class: r.low ? 'error-text' : 'muted' }, String(r.low)),
+          h('td', { class: 'muted' }, String(r.comments)),
+          h('td', {}, importanceLabel(r.article.importance)),
+          h('td', { class: 'muted' }, fmt(r.lastAt))))))
+        : h('p', { class: 'muted' }, 'Nothing here.')),
+    h('div', { class: 'panel' },
+      h('h1', {}, `Latest comments (${comments.total})`),
+      comments.items.length
+        ? h('table', {}, h('tbody', {}, comments.items.map((f) => feedbackRow(f, true))))
+        : h('p', { class: 'muted' }, 'No comments in this period.')));
+}
+
 async function articleListView(status, title) {
   const qs = status ? `?status=${status}&limit=50` : '?limit=50';
   const [{ items, total }, autoPanel] = await Promise.all([api(`/admin/articles${qs}`), status === 'in_review' ? autoPublishPanel() : null]);
@@ -178,6 +262,7 @@ function questionCard(q, article, reload) {
 
 async function articleView(id) {
   const { article: a, questions, revisions, history, hindi } = await api(`/admin/articles/${id}`);
+  const feedback = ['published', 'retracted'].includes(a.status) ? await api(`/admin/articles/${id}/feedback`) : null;
   const reload = () => render();
   const inReview = ['in_review', 'draft'].includes(a.status);
   const similar = inReview ? (await api(`/admin/articles/${id}/similar`)).items : [];
@@ -308,6 +393,7 @@ async function articleView(id) {
       h('div', { style: 'margin-top:12px' }, actions),
       a.retraction?.reason ? h('p', { class: 'muted' }, `Retracted: ${a.retraction.reason}`) : null,
       a.review?.notes ? h('p', { class: 'muted' }, `Review notes: ${a.review.notes}`) : null),
+    articleFeedbackPanel(feedback),
     a.status === 'published' ? hindiPanel(a, questions.filter((q) => q.status === 'published'), hindi, reload) : null,
     h('div', { class: 'panel' }, h('h1', {}, `Questions (${questions.length})`), questions.map((q) => questionCard(q, a, reload))),
     h('div', { class: 'panel' },
@@ -548,6 +634,7 @@ async function render() {
     else if (route === 'audit') view = await auditView();
     else if (route && route.startsWith('hindi')) view = await hindiView();
     else if (route && route.startsWith('users')) view = await usersView();
+    else if (route && route.startsWith('feedback')) view = await feedbackView();
     else view = await articleListView('in_review', 'Review queue');
     app.replaceChildren(view);
   } catch (err) {

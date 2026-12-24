@@ -195,6 +195,26 @@ export function useBookmarkToggle(itemType, itemId, item) {
   return { bookmarked: !!status.data, toggle: () => toggle.mutate(), busy: toggle.isPending, error: toggle.error };
 }
 
+/**
+ * The signed-in reader's own rating of an article (null until they rate it), and a
+ * save that replaces it. Ratings are private: only the editorial team sees them.
+ */
+export function useArticleFeedback(articleId) {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const key = ['me', user?.id, 'feedback', articleId];
+  const query = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => api(`/me/feedback/articles/${articleId}`, { signal }).then((r) => r.feedback),
+    enabled: !!articleId && !!user?.id && !user?.offline,
+  });
+  const save = useMutation({
+    mutationFn: (body) => api(`/me/feedback/articles/${articleId}`, { method: 'PUT', body }).then((r) => r.feedback),
+    onSuccess: (feedback) => qc.setQueryData(key, feedback),
+  });
+  return { feedback: query.data, isLoading: query.isLoading, save };
+}
+
 export const useGuestSaves = () => useQuery({ queryKey: ['guest-saves'], queryFn: listGuestSaves });
 export const useGuestQuiz = (quizId) => useQuery({ queryKey: ['guest-quiz', quizId], queryFn: () => getGuestQuiz(quizId), enabled: !!quizId });
 

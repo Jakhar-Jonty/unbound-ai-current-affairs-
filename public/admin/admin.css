@@ -48,3 +48,5 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--field); p
 @media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
 .error-text { color: var(--bad); }
 .importance { color: var(--muted); letter-spacing: 1px; white-space: nowrap; } .importance.high { color: var(--text); }
+.rating { white-space: nowrap; font-weight: 600; } .rating.low { color: var(--bad); }
+.bar { height: 10px; border-radius: 5px; background: var(--accent); min-width: 2px; }

@@ -23,6 +23,7 @@ const { similarTo } = require('../pipeline/similarity');
 const router = express.Router();
 router.use(requireAuth, requireRole('editor'));
 const adminOnly = requireRole('admin');
+router.use(require('../feedback/feedback.admin.routes'));
 
 const idParam = (req) => objectId.parse(req.params.id);
 
