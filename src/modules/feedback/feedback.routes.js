@@ -49,12 +49,17 @@ router.delete('/me/feedback/articles/:id', async (req, res) => {
 
 // ---------- Suggestion box ----------
 const DAILY_SUGGESTIONS = 5;
+// A suggestion needs a message; an app rating (from the popup) needs a rating and may skip the message.
 const suggestionSchema = z.object({
   kind: z.enum(SUGGESTION_KINDS),
-  message: z.string().trim().min(5).max(2000),
+  message: z.string().trim().max(2000).optional(),
+  rating: z.number().int().min(1).max(5).optional(),
   lang: z.enum(['en', 'hi']).optional(),
   appVersion: z.string().trim().max(20).optional(),
   platform: z.enum(['android', 'ios', 'web']).optional(),
+}).superRefine((b, ctx) => {
+  if (b.kind === 'app' && !b.rating) ctx.addIssue({ code: 'custom', path: ['rating'], message: 'Choose a rating' });
+  if (b.kind !== 'app' && (b.message || '').length < 5) ctx.addIssue({ code: 'custom', path: ['message'], message: 'Write at least 5 characters' });
 });
 
 router.post('/me/suggestions', validate(suggestionSchema), async (req, res) => {
@@ -62,8 +67,11 @@ router.post('/me/suggestions', validate(suggestionSchema), async (req, res) => {
   if (recent >= DAILY_SUGGESTIONS) {
     throw new AppError(429, 'too_many', `You can send up to ${DAILY_SUGGESTIONS} suggestions a day. Please try again tomorrow.`);
   }
-  const { kind, message, lang, appVersion, platform } = req.valid.body;
-  const s = await Suggestion.create({ user: req.user._id, kind, message, lang: lang || 'en', appVersion, platform });
+  const { kind, message, rating, lang, appVersion, platform } = req.valid.body;
+  const s = await Suggestion.create({
+    user: req.user._id, kind, lang: lang || 'en', appVersion, platform,
+    ...(message ? { message } : {}), ...(kind === 'app' ? { rating } : {}),
+  });
   res.status(201).json({ suggestion: { id: s._id, kind: s.kind, createdAt: s.createdAt } });
 });
 

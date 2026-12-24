@@ -69,3 +69,44 @@ test('editors list, filter and mark suggestions; readers cannot; deletion remove
   await deleteAccount(await User.findById(reader.user.id || reader.user._id));
   assert.equal(await Suggestion.countDocuments(), 0);
 });
+
+test('app ratings from the popup: rating required, message optional, averaged for editors', async () => {
+  const editor = await makeUser('editor');
+  const a = await makeUser('user');
+  const b = await makeUser('user');
+  assert.equal((await send(a.auth, { kind: 'app' })).status, 400, 'needs a rating');
+  assert.equal((await send(a.auth, { kind: 'app', rating: 6 })).status, 400);
+  assert.equal((await send(a.auth, { kind: 'app', rating: 4 })).status, 201, 'no message needed');
+  assert.equal((await send(b.auth, { kind: 'app', rating: 1, message: 'Too many notifications' })).status, 201);
+  assert.equal((await send(b.auth, { kind: 'idea', message: 'Add PDFs please', rating: 5 })).status, 201);
+  assert.equal((await Suggestion.findOne({ kind: 'idea' }).lean()).rating, undefined, 'rating only kept for app ratings');
+
+  const list = await http().get('/api/v1/admin/suggestions?kind=app').set(editor.auth);
+  assert.equal(list.status, 200);
+  assert.equal(list.body.total, 2);
+  assert.deepEqual(list.body.appRating, { count: 2, avg: 2.5, distribution: { 1: 1, 2: 0, 3: 0, 4: 1, 5: 0 } });
+  assert.equal(list.body.items.find((s) => s.rating === 1).message, 'Too many notifications');
+});
+
+test('admins switch the feedback popup on for a period; the app reads it from /meta', async () => {
+  const admin = await makeUser('admin');
+  const editor = await makeUser('editor');
+  const meta = async () => (await http().get('/api/v1/meta')).body.feedbackPrompt;
+  assert.deepEqual(await meta(), { active: false, intervalDays: 3 }, 'off by default');
+
+  const body = { feedbackPrompt: { enabled: true, intervalDays: 2, until: '2999-01-01' } };
+  assert.equal((await http().patch('/api/v1/admin/settings').set(editor.auth).send(body)).status, 403, 'admins only');
+  for (const bad of [{ enabled: true, intervalDays: 0, until: null }, { enabled: true, intervalDays: 3, until: '1 Jan' }, { enabled: 'yes', intervalDays: 3, until: null }]) {
+    assert.equal((await http().patch('/api/v1/admin/settings').set(admin.auth).send({ feedbackPrompt: bad })).status, 400);
+  }
+  const r = await http().patch('/api/v1/admin/settings').set(admin.auth).send(body);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.settings.feedbackPrompt, body.feedbackPrompt);
+  assert.deepEqual(await meta(), { active: true, intervalDays: 2 });
+
+  // Past its end date it switches itself off.
+  await http().patch('/api/v1/admin/settings').set(admin.auth).send({ feedbackPrompt: { enabled: true, intervalDays: 2, until: '2020-01-01' } });
+  assert.equal((await meta()).active, false);
+  await http().patch('/api/v1/admin/settings').set(admin.auth).send({ feedbackPrompt: { enabled: true, intervalDays: 5, until: null } });
+  assert.deepEqual(await meta(), { active: true, intervalDays: 5 }, 'no end date');
+});

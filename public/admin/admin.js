@@ -198,7 +198,32 @@ async function feedbackView() {
         : h('p', { class: 'muted' }, 'No comments in this period.')));
 }
 
-const KINDS = { idea: 'Idea', problem: 'Problem', content: 'Content', other: 'Other' };
+const KINDS = { idea: 'Idea', problem: 'Problem', content: 'Content', other: 'Other', app: 'App rating' };
+
+/** Switch for the app's occasional "How useful is Unbound Daily?" popup (admins change it). */
+async function feedbackPromptPanel() {
+  const { settings } = await api('/admin/settings');
+  const fp = settings.feedbackPrompt || { enabled: false, intervalDays: 3, until: null };
+  const isAdmin = me.role === 'admin';
+  const ended = fp.until && new Date() >= new Date(fp.until);
+  const live = fp.enabled && !ended;
+  const interval = h('select', { 'aria-label': 'How often', style: 'width:auto', disabled: !isAdmin },
+    [1, 2, 3, 5, 7, 14].map((d) => h('option', { value: d, selected: d === fp.intervalDays }, d === 1 ? 'at most once a day' : `at most once every ${d} days`)));
+  const until = h('input', { type: 'date', value: fp.until || '', style: 'width:auto', disabled: !isAdmin, 'aria-label': 'Stop on' });
+  const save = (enabled) => guarded(async () => {
+    await api('/admin/settings', { method: 'PATCH', body: { feedbackPrompt: { enabled, intervalDays: Number(interval.value), until: until.value || null } } });
+    toast(enabled ? 'Feedback popup is on' : 'Feedback popup is off'); render();
+  });
+  return h('div', { class: live ? 'panel notice' : 'panel' },
+    h('strong', {}, `Feedback popup is ${live ? 'ON' : 'OFF'}${fp.enabled && ended ? ' (its end date has passed)' : ''}`),
+    h('div', { class: 'muted' }, 'Asks signed-in users “How useful is Unbound Daily for your preparation?” (stars and an optional comment) after they finish reading an article. Never on their first day, and never again on a phone where they tapped “Don’t ask again”. Answers appear below as “App rating”. Needs app version 1.1.0 or later.'),
+    h('div', { class: 'row', style: 'margin-top:8px' },
+      interval, h('span', { class: 'muted' }, 'until'), until, h('span', { class: 'muted' }, '(empty = no end date)'),
+      isAdmin ? [
+        h('button', { class: 'primary', onclick: () => save(true) }, live ? 'Save' : 'Turn on'),
+        fp.enabled ? h('button', { class: 'danger', onclick: () => save(false) }, 'Turn off') : null,
+      ] : h('span', { class: 'muted' }, 'Only admins can change this')));
+}
 
 /** Suggestion box: new messages first; editors mark them seen or done and can keep a note. */
 async function suggestionsView() {
@@ -207,13 +232,16 @@ async function suggestionsView() {
   const kind = params.get('kind') || '';
   const go = (changes) => { location.hash = `#/suggestions?${new URLSearchParams({ status, kind, ...changes })}`; };
   const qs = new URLSearchParams({ limit: '50', ...(status ? { status } : {}), ...(kind ? { kind } : {}) });
-  const { items, total, counts } = await api(`/admin/suggestions?${qs}`);
+  const [{ items, total, counts, appRating }, promptPanel] = await Promise.all([api(`/admin/suggestions?${qs}`), feedbackPromptPanel()]);
   const tab = (s, label) => h('a', { href: '#', style: s === status ? 'font-weight:700;text-decoration:underline' : '', onclick: (e) => { e.preventDefault(); go({ status: s }); } }, label);
   const setStatus = (s, next, note) => guarded(async () => {
     await api(`/admin/suggestions/${s.id}`, { method: 'PATCH', body: { status: next, ...(note !== undefined ? { note } : {}) } });
     toast(`Marked ${next}`); render();
   });
-  return h('div', { class: 'panel' },
+  return h('div', {}, promptPanel, appRating.count ? h('div', { class: 'panel row', style: 'gap:24px' },
+    h('div', {}, h('div', { style: 'font-size:24px;font-weight:700' }, avgLabel(appRating.avg)), h('div', { class: 'muted' }, `App rating from ${appRating.count} ${appRating.count === 1 ? 'user' : 'users'}`)),
+    h('div', { class: 'muted' }, [5, 4, 3, 2, 1].map((r) => `${r}★ ${appRating.distribution[r]}`).join(' · '))) : null,
+  h('div', { class: 'panel' },
     h('div', { class: 'row', style: 'justify-content:space-between' },
       h('h1', {}, `Suggestions (${total})`),
       h('select', { 'aria-label': 'Type', style: 'width:auto', onchange: (e) => go({ kind: e.target.value }) },
@@ -225,14 +253,15 @@ async function suggestionsView() {
         h('td', { style: 'white-space:nowrap' }, h('span', { class: `badge ${s.kind === 'problem' ? 'rejected' : ''}` }, KINDS[s.kind] || s.kind),
           h('div', { class: 'muted', style: 'margin-top:4px' }, s.status)),
         h('td', {},
-          h('div', { lang: s.lang === 'hi' ? 'hi' : undefined, style: 'white-space:pre-wrap' }, s.message),
+          s.rating ? h('div', { class: 'importance high' }, stars(s.rating)) : null,
+          s.message ? h('div', { lang: s.lang === 'hi' ? 'hi' : undefined, style: 'white-space:pre-wrap' }, s.message) : h('span', { class: 'muted' }, 'No comment'),
           h('div', { class: 'muted' }, `${s.user.name} · ${fmt(s.createdAt)}${s.appVersion ? ` · app ${s.appVersion}` : ''}${s.platform ? ` · ${s.platform}` : ''}${s.lang === 'hi' ? ' · Hindi' : ''}`),
           s.handledBy ? h('div', { class: 'muted' }, `${s.status} by ${s.handledBy.name} · ${fmt(s.handledAt)}`) : null,
           h('div', { class: 'row', style: 'margin-top:6px' }, note,
             s.status !== 'seen' ? h('button', { onclick: () => setStatus(s, 'seen', note.value) }, 'Mark seen') : null,
             s.status !== 'done' ? h('button', { class: 'primary', onclick: () => setStatus(s, 'done', note.value) }, 'Mark done') : null,
             s.status !== 'new' ? h('button', { onclick: () => setStatus(s, 'new', note.value) }, 'Reopen') : null)));
-    }))) : h('p', { class: 'muted' }, status === 'new' ? 'No new suggestions. Signed-in users send them from Profile → Send a suggestion (from app version 1.1.0).' : 'Nothing here.'));
+    }))) : h('p', { class: 'muted' }, status === 'new' ? 'No new suggestions. Signed-in users send them from Profile → Send a suggestion (from app version 1.1.0).' : 'Nothing here.')));
 }
 
 async function articleListView(status, title) {

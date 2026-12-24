@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useArticle, useRelated } from '../../lib/queries';
 import { saveProgress } from '../../lib/reading';
+import { noteArticleRead } from '../../lib/feedbackPrompt';
 import { formatDate } from '../../lib/format';
 import { useTheme, spacing, radius } from '../../theme';
 import BookmarkButton from '../../components/BookmarkButton';
@@ -33,6 +34,7 @@ export default function ArticleScreen() {
     const max = Math.max(1, contentSize.height - layoutMeasurement.height);
     const p = Math.min(1, Math.max(0, contentOffset.y / max));
     progress.setValue(p);
+    if (p >= 0.5) noteArticleRead();
     if (a && Math.abs(p - lastSaved.current) >= 0.05) {
       lastSaved.current = p;
       saveProgress(a, p);

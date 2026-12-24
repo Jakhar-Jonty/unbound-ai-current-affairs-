@@ -111,20 +111,28 @@ router.get('/suggestions', validate(pagination.extend({
 }), 'query'), async (req, res) => {
   const { page, limit, status, kind } = req.valid.query;
   const filter = { ...(status ? { status } : {}), ...(kind ? { kind } : {}) };
-  const [items, total, counts] = await Promise.all([
+  const [items, total, counts, appRatings] = await Promise.all([
     Suggestion.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
       .populate('user', 'name').populate('handledBy', 'name').lean(),
     Suggestion.countDocuments(filter),
     Suggestion.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]),
+    Suggestion.aggregate([{ $match: { kind: 'app', rating: { $gte: 1 } } }, { $group: { _id: '$rating', n: { $sum: 1 } } }]),
   ]);
+  const ratingCount = appRatings.reduce((s, r) => s + r.n, 0);
+  const ratingSum = appRatings.reduce((s, r) => s + r._id * r.n, 0);
   res.json({
     items: items.map((s) => ({
-      id: s._id, kind: s.kind, message: s.message, lang: s.lang, appVersion: s.appVersion, platform: s.platform,
+      id: s._id, kind: s.kind, message: s.message || '', rating: s.rating, lang: s.lang, appVersion: s.appVersion, platform: s.platform,
       status: s.status, note: s.note || '', createdAt: s.createdAt, handledAt: s.handledAt,
       handledBy: s.handledBy ? { name: s.handledBy.name } : null,
       user: s.user ? { id: s.user._id, name: String(s.user.name || '').split(' ')[0] || 'Reader' } : { name: 'Deleted account' },
     })),
     counts: Object.fromEntries(SUGGESTION_STATUSES.map((st) => [st, counts.find((c) => c._id === st)?.n || 0])),
+    appRating: {
+      count: ratingCount,
+      avg: ratingCount ? Math.round((ratingSum / ratingCount) * 100) / 100 : null,
+      distribution: Object.fromEntries([1, 2, 3, 4, 5].map((r) => [r, appRatings.find((a) => a._id === r)?.n || 0])),
+    },
     page, limit, total,
   });
 });

@@ -9,9 +9,16 @@ const config = require('../../config');
  * autoPublish: when on, AI-generated articles (with their questions) and Hindi
  *   translations that pass the automatic checks go live straight away instead of
  *   waiting in the review queue. Editors can still correct or retract them.
+ *
+ * feedbackPrompt: the app's occasional "How useful is Unbound Daily?" popup for
+ *   signed-in users, shown after reading an article at most once every
+ *   `intervalDays` days, until `until` (an ISO date; null for no end date).
  */
 // The default applies until an admin changes the setting in the admin panel.
-const DEFAULTS = { autoPublish: config.pipeline.autoPublishDefault };
+const DEFAULTS = {
+  autoPublish: config.pipeline.autoPublishDefault,
+  feedbackPrompt: { enabled: false, intervalDays: 3, until: null },
+};
 
 const settingSchema = new mongoose.Schema(
   {
@@ -42,4 +49,11 @@ async function updateSettings(changes, { userId } = {}) {
   return getSettings();
 }
 
-module.exports = { Setting, DEFAULTS, getSettings, getSetting, updateSettings };
+/** What the app needs to know about the feedback popup: whether it's on now, and how often. */
+function feedbackPromptForApp(fp, now = new Date()) {
+  const p = { ...DEFAULTS.feedbackPrompt, ...(fp || {}) };
+  const active = !!p.enabled && (!p.until || now < new Date(p.until));
+  return { active, intervalDays: p.intervalDays };
+}
+
+module.exports = { Setting, DEFAULTS, getSettings, getSetting, updateSettings, feedbackPromptForApp };

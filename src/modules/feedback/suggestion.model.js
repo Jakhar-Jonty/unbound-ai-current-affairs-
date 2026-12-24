@@ -1,7 +1,8 @@
 'use strict';
 const mongoose = require('mongoose');
 
-const SUGGESTION_KINDS = ['idea', 'problem', 'content', 'other'];
+// 'app': an answer to the app's occasional "How useful is Unbound Daily?" popup (with a rating).
+const SUGGESTION_KINDS = ['idea', 'problem', 'content', 'other', 'app'];
 const SUGGESTION_STATUSES = ['new', 'seen', 'done'];
 
 /**
@@ -12,7 +13,8 @@ const suggestionSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     kind: { type: String, enum: SUGGESTION_KINDS, required: true },
-    message: { type: String, required: true, maxlength: 2000 },
+    message: { type: String, maxlength: 2000 },
+    rating: { type: Number, min: 1, max: 5 },
     lang: { type: String, enum: ['en', 'hi'], default: 'en' },
     // Sent by the app, to help with problem reports.
     appVersion: { type: String, maxlength: 20 },
