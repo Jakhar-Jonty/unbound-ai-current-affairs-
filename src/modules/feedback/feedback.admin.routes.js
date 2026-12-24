@@ -2,8 +2,11 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { validate, pagination, objectId, z } = require('../../lib/validate');
+const { notFound } = require('../../lib/errors');
 const { ArticleFeedback } = require('./feedback.model');
 const { Article } = require('../content/article.model');
+const { Suggestion, SUGGESTION_KINDS, SUGGESTION_STATUSES } = require('./suggestion.model');
+const { audit } = require('../admin/auditLog.model');
 
 // Reader feedback in the admin panel. Mounted inside the admin router, which already
 // requires an editor or admin.
@@ -99,6 +102,45 @@ router.get('/articles/:id/feedback', async (req, res) => {
     ]),
   ]);
   res.json({ count: agg[0]?.count || 0, avg: agg[0] ? Math.round(agg[0].avg * 100) / 100 : null, items: items.map(presentForAdmin) });
+});
+
+// ---------- Suggestion box ----------
+router.get('/suggestions', validate(pagination.extend({
+  status: z.enum(SUGGESTION_STATUSES).optional(),
+  kind: z.enum(SUGGESTION_KINDS).optional(),
+}), 'query'), async (req, res) => {
+  const { page, limit, status, kind } = req.valid.query;
+  const filter = { ...(status ? { status } : {}), ...(kind ? { kind } : {}) };
+  const [items, total, counts] = await Promise.all([
+    Suggestion.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
+      .populate('user', 'name').populate('handledBy', 'name').lean(),
+    Suggestion.countDocuments(filter),
+    Suggestion.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]),
+  ]);
+  res.json({
+    items: items.map((s) => ({
+      id: s._id, kind: s.kind, message: s.message, lang: s.lang, appVersion: s.appVersion, platform: s.platform,
+      status: s.status, note: s.note || '', createdAt: s.createdAt, handledAt: s.handledAt,
+      handledBy: s.handledBy ? { name: s.handledBy.name } : null,
+      user: s.user ? { id: s.user._id, name: String(s.user.name || '').split(' ')[0] || 'Reader' } : { name: 'Deleted account' },
+    })),
+    counts: Object.fromEntries(SUGGESTION_STATUSES.map((st) => [st, counts.find((c) => c._id === st)?.n || 0])),
+    page, limit, total,
+  });
+});
+
+router.patch('/suggestions/:id', validate(z.object({
+  status: z.enum(SUGGESTION_STATUSES).optional(),
+  note: z.string().trim().max(1000).optional(),
+}).refine((b) => b.status !== undefined || b.note !== undefined, 'Nothing to change')), async (req, res) => {
+  const id = objectId.parse(req.params.id);
+  const set = { ...req.valid.body };
+  if (set.status && set.status !== 'new') Object.assign(set, { handledBy: req.user._id, handledAt: new Date() });
+  const update = set.status === 'new' ? { $set: set, $unset: { handledBy: 1, handledAt: 1 } } : { $set: set };
+  const s = await Suggestion.findByIdAndUpdate(id, update, { returnDocument: 'after' }).lean();
+  if (!s) throw notFound('Suggestion not found');
+  await audit(req, 'suggestion.update', 'Suggestion', s._id, req.valid.body);
+  res.json({ suggestion: { id: s._id, status: s.status, note: s.note || '' } });
 });
 
 // Readers are shown by first name only: enough to spot one person rating everything low,

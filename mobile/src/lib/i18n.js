@@ -63,6 +63,7 @@ const D = {
   'titles.briefing': ['Audio briefing', 'ऑडियो ब्रीफ़िंग'],
   'titles.mock': ['Weekly mock test', 'साप्ताहिक मॉक टेस्ट'],
   'titles.notifications': ['Notifications', 'सूचनाएँ'],
+  'titles.suggest': ['Suggestion box', 'सुझाव बॉक्स'],
 
   // ---------- update gate ----------
   'update.title': ['Update required', 'अपडेट ज़रूरी है'],
@@ -317,6 +318,28 @@ const D = {
   'profile.languageSub': ['For the whole app, articles and quizzes', 'पूरे ऐप, लेखों और क्विज़ के लिए'],
   'profile.notifications': ['Notifications', 'सूचनाएँ'],
   'profile.notificationsSub': ['Daily reminder and mock test alerts', 'दैनिक रिमाइंडर और मॉक टेस्ट सूचनाएँ'],
+  'profile.suggest': ['Send a suggestion', 'सुझाव भेजें'],
+  'profile.suggestSub': ['Ideas, problems or anything else', 'आइडिया, समस्या या कुछ और'],
+  'sug.title': ['Suggestion box', 'सुझाव बॉक्स'],
+  'sug.signIn': ['Sign in to send us your ideas and report problems.', 'अपने आइडिया भेजने और समस्याएँ बताने के लिए साइन इन करें।'],
+  'sug.intro': ['Tell us what would make Unbound Daily better for your preparation. We read every message.', 'बताइए कि Unbound Daily को आपकी तैयारी के लिए और बेहतर कैसे बनाएँ। हम हर संदेश पढ़ते हैं।'],
+  'sug.kind': ['Type', 'प्रकार'],
+  'sug.kind.idea': ['Idea', 'आइडिया'],
+  'sug.kind.problem': ['Problem', 'समस्या'],
+  'sug.kind.content': ['Content', 'सामग्री'],
+  'sug.kind.other': ['Other', 'अन्य'],
+  'sug.message': ['Your message', 'आपका संदेश'],
+  'sug.placeholder.idea': ['A feature or change you would like', 'कोई फ़ीचर या बदलाव जो आप चाहते हैं'],
+  'sug.placeholder.problem': ['What went wrong, and on which screen?', 'क्या गड़बड़ हुई, और किस स्क्रीन पर?'],
+  'sug.placeholder.content': ['Topics to cover, or something wrong in an article', 'कौन से विषय जोड़ें, या किसी लेख में कोई गलती'],
+  'sug.placeholder.other': ['Anything else you want to tell us', 'कुछ और जो आप हमें बताना चाहते हैं'],
+  'sug.send': ['Send suggestion', 'सुझाव भेजें'],
+  'sug.tooShort': ['Please write a little more.', 'कृपया थोड़ा और लिखें।'],
+  'sug.privacy': ['Only our team reads this. We include your app version and phone type to help fix problems.', 'इसे केवल हमारी टीम पढ़ती है। समस्याएँ ठीक करने में मदद के लिए हम आपके ऐप का संस्करण और फ़ोन का प्रकार साथ भेजते हैं।'],
+  'sug.thanks': ['Thank you!', 'धन्यवाद!'],
+  'sug.thanksSub': ['We’ve got your message and will look at it soon.', 'हमें आपका संदेश मिल गया है, हम जल्द ही इसे देखेंगे।'],
+  'sug.another': ['Send another', 'एक और भेजें'],
+  'errors.tooMany': ['You can send up to 5 suggestions a day. Please try again tomorrow.', 'आप एक दिन में 5 सुझाव तक भेज सकते हैं। कृपया कल फिर कोशिश करें।'],
   'profile.account': ['Account', 'खाता'],
   'profile.showOnBoard': ['Show me on the leaderboard', 'मुझे लीडरबोर्ड पर दिखाएँ'],
   'profile.shownAs': ['Shown as “{name}”', '“{name}” के रूप में दिखेगा'],
@@ -575,5 +598,6 @@ export function errorText(err, t) {
   }
   if (err.code === 'guest_limit') return t('errors.guestLimit', { n: 20 });
   if (err.code === 'email_not_verified') return t('errors.emailNotVerified');
+  if (err.code === 'too_many') return t('errors.tooMany');
   return err.message || t('common.pleaseTryAgain');
 }

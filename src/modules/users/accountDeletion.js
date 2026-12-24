@@ -4,6 +4,7 @@ const { OneTimeCode, issueCode, consumeCode } = require('./codes');
 const { Attempt, QuizStart } = require('../quiz/attempt.model');
 const { Bookmark } = require('../bookmarks/bookmark.model');
 const { ArticleFeedback } = require('../feedback/feedback.model');
+const { Suggestion } = require('../feedback/suggestion.model');
 const { DeviceToken } = require('../notifications/deviceToken.model');
 const { PracticeAnswer } = require('../practice/practice.model');
 const { sendMail } = require('../../lib/mailer');
@@ -29,6 +30,7 @@ async function deleteAccount(user) {
     QuizStart.deleteMany({ user: uid }),
     Bookmark.deleteMany({ user: uid }),
     ArticleFeedback.deleteMany({ user: uid }),
+    Suggestion.deleteMany({ user: uid }),
     DeviceToken.deleteMany({ user: uid }),
     OneTimeCode.deleteMany({ user: uid }),
     PracticeAnswer.deleteMany({ user: uid }),

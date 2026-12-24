@@ -110,6 +110,7 @@ export default function Profile() {
             onPress={() => router.push('/account/exams')} />
           <GroupRow icon="language-outline" title={t('profile.language')} sub={t('profile.languageSub')} right={<LanguageSwitch compact />} />
           <ThemeRow />
+          <GroupRow icon="bulb-outline" title={t('profile.suggest')} sub={t('profile.suggestSub')} onPress={() => router.push('/account/suggest')} />
         </Card>
         <SignInPrompt title={t('profile.trackTitle')} message={t('profile.trackMessage')} />
         <LegalLinks style={{ marginTop: spacing.xl }} />
@@ -198,6 +199,7 @@ export default function Profile() {
         <GroupRow icon="language-outline" title={t('profile.language')} right={<LanguageSwitch compact />} />
         <ThemeRow />
         <GroupRow icon="notifications-outline" title={t('profile.notifications')} sub={t('profile.notificationsSub')} onPress={() => router.push('/account/notifications')} />
+        <GroupRow icon="bulb-outline" title={t('profile.suggest')} sub={t('profile.suggestSub')} onPress={() => router.push('/account/suggest')} />
       </Card>
 
       <SectionTitle>{t('profile.account')}</SectionTitle>

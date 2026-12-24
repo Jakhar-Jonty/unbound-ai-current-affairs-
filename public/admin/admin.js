@@ -198,6 +198,43 @@ async function feedbackView() {
         : h('p', { class: 'muted' }, 'No comments in this period.')));
 }
 
+const KINDS = { idea: 'Idea', problem: 'Problem', content: 'Content', other: 'Other' };
+
+/** Suggestion box: new messages first; editors mark them seen or done and can keep a note. */
+async function suggestionsView() {
+  const params = new URLSearchParams(location.hash.split('?')[1] || '');
+  const status = params.get('status') ?? 'new';
+  const kind = params.get('kind') || '';
+  const go = (changes) => { location.hash = `#/suggestions?${new URLSearchParams({ status, kind, ...changes })}`; };
+  const qs = new URLSearchParams({ limit: '50', ...(status ? { status } : {}), ...(kind ? { kind } : {}) });
+  const { items, total, counts } = await api(`/admin/suggestions?${qs}`);
+  const tab = (s, label) => h('a', { href: '#', style: s === status ? 'font-weight:700;text-decoration:underline' : '', onclick: (e) => { e.preventDefault(); go({ status: s }); } }, label);
+  const setStatus = (s, next, note) => guarded(async () => {
+    await api(`/admin/suggestions/${s.id}`, { method: 'PATCH', body: { status: next, ...(note !== undefined ? { note } : {}) } });
+    toast(`Marked ${next}`); render();
+  });
+  return h('div', { class: 'panel' },
+    h('div', { class: 'row', style: 'justify-content:space-between' },
+      h('h1', {}, `Suggestions (${total})`),
+      h('select', { 'aria-label': 'Type', style: 'width:auto', onchange: (e) => go({ kind: e.target.value }) },
+        [['', 'All types'], ...Object.entries(KINDS)].map(([v, text]) => h('option', { value: v, selected: v === kind }, text)))),
+    h('p', { class: 'row' }, tab('new', `New (${counts.new})`), ' · ', tab('seen', `Seen (${counts.seen})`), ' · ', tab('done', `Done (${counts.done})`), ' · ', tab('', 'All')),
+    items.length ? h('table', {}, h('tbody', {}, items.map((s) => {
+      const note = h('input', { value: s.note, placeholder: 'Team note (optional, not shown to the user)', maxlength: 1000 });
+      return h('tr', {},
+        h('td', { style: 'white-space:nowrap' }, h('span', { class: `badge ${s.kind === 'problem' ? 'rejected' : ''}` }, KINDS[s.kind] || s.kind),
+          h('div', { class: 'muted', style: 'margin-top:4px' }, s.status)),
+        h('td', {},
+          h('div', { lang: s.lang === 'hi' ? 'hi' : undefined, style: 'white-space:pre-wrap' }, s.message),
+          h('div', { class: 'muted' }, `${s.user.name} · ${fmt(s.createdAt)}${s.appVersion ? ` · app ${s.appVersion}` : ''}${s.platform ? ` · ${s.platform}` : ''}${s.lang === 'hi' ? ' · Hindi' : ''}`),
+          s.handledBy ? h('div', { class: 'muted' }, `${s.status} by ${s.handledBy.name} · ${fmt(s.handledAt)}`) : null,
+          h('div', { class: 'row', style: 'margin-top:6px' }, note,
+            s.status !== 'seen' ? h('button', { onclick: () => setStatus(s, 'seen', note.value) }, 'Mark seen') : null,
+            s.status !== 'done' ? h('button', { class: 'primary', onclick: () => setStatus(s, 'done', note.value) }, 'Mark done') : null,
+            s.status !== 'new' ? h('button', { onclick: () => setStatus(s, 'new', note.value) }, 'Reopen') : null)));
+    }))) : h('p', { class: 'muted' }, status === 'new' ? 'No new suggestions. Signed-in users send them from Profile → Send a suggestion (from app version 1.1.0).' : 'Nothing here.'));
+}
+
 async function articleListView(status, title) {
   const qs = status ? `?status=${status}&limit=50` : '?limit=50';
   const [{ items, total }, autoPanel] = await Promise.all([api(`/admin/articles${qs}`), status === 'in_review' ? autoPublishPanel() : null]);
@@ -635,6 +672,7 @@ async function render() {
     else if (route && route.startsWith('hindi')) view = await hindiView();
     else if (route && route.startsWith('users')) view = await usersView();
     else if (route && route.startsWith('feedback')) view = await feedbackView();
+    else if (route && route.startsWith('suggestions')) view = await suggestionsView();
     else view = await articleListView('in_review', 'Review queue');
     app.replaceChildren(view);
   } catch (err) {
