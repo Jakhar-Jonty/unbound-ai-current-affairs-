@@ -51,7 +51,9 @@ function createApp() {
   // Lets the mobile app force an update when the API needs a newer client.
   v1.get('/meta', async (_req, res) => {
     const settings = require('./modules/settings/settings');
-    const feedbackPrompt = settings.feedbackPromptForApp(await settings.getSetting('feedbackPrompt').catch(() => null));
+    const all = await settings.getSettings().catch(() => settings.DEFAULTS);
+    const feedbackPrompt = settings.feedbackPromptForApp(all.feedbackPrompt);
+    const examDates = settings.upcomingExamDates(all.examDates, require('./lib/dates').localDateString());
     res.json({
       minAppVersion: config.app.minVersion,
       latestAppVersion: config.app.latestVersion,
@@ -59,6 +61,7 @@ function createApp() {
       premium: { enabled: config.premium.enabled },
       signIn: { google: config.oauth.googleClientIds.length > 0, apple: config.oauth.appleClientIds.length > 0 },
       feedbackPrompt,
+      examDates,
     });
   });
   v1.use('/auth', require('./modules/users/auth.routes'));

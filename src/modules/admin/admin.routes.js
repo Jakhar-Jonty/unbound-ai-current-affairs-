@@ -39,7 +39,14 @@ const feedbackPromptSchema = z.object({
   until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD').nullable(),
 });
 
-router.patch('/settings', adminOnly, validate(z.object({ autoPublish: z.boolean().optional(), feedbackPrompt: feedbackPromptSchema.optional() })), async (req, res) => {
+const examDatesSchema = z.array(z.object({
+  exam: z.enum(require('../taxonomy/taxonomy').EXAM_KEYS),
+  name: z.string().trim().min(2).max(80),
+  nameHi: z.string().trim().max(100).default(''),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD'),
+})).max(30);
+
+router.patch('/settings', adminOnly, validate(z.object({ autoPublish: z.boolean().optional(), feedbackPrompt: feedbackPromptSchema.optional(), examDates: examDatesSchema.optional() })), async (req, res) => {
   const settings = await require('../settings/settings').updateSettings(req.valid.body, { userId: req.user._id });
   await audit(req, 'settings.update', 'Setting', null, req.valid.body);
   res.json({ settings });

@@ -27,7 +27,7 @@ test('the default comes from config until an admin changes it', async () => {
   await updateSettings({ autoPublish: true });
   assert.equal((await getSettings()).autoPublish, true);
   await updateSettings({ autoPublish: false, unknown: 1 });
-  assert.deepEqual(await getSettings(), { autoPublish: false, feedbackPrompt: { enabled: false, intervalDays: 3, until: null } }, 'unknown names are ignored');
+  assert.deepEqual(await getSettings(), { autoPublish: false, feedbackPrompt: { enabled: false, intervalDays: 3, until: null }, examDates: [] }, 'unknown names are ignored');
 });
 
 test('auto-publish on: generated articles, questions and Hindi go live without review', async () => {

@@ -5,7 +5,7 @@ const { validate, pagination, z } = require('../../lib/validate');
 const { notFound } = require('../../lib/errors');
 const { Article } = require('./article.model');
 const { toListItem, toPublicDetail } = require('./content.service');
-const { langOf } = require('./i18n');
+const { langOf, articleText } = require('./i18n');
 const { optionalAuth } = require('../users/auth.middleware');
 const { isArchive, isPremium, premiumRequired } = require('../billing/entitlements');
 const { vectorize, cosine } = require('../pipeline/similarity');
@@ -64,6 +64,41 @@ router.get('/articles', publicCache(60), validate(listQuery, 'query'), async (re
   // `premium` marks archive items (same for every user, so the list stays cacheable).
   const lang = langOf(req);
   res.json({ items: items.map((a) => ({ ...toListItem(a, lang), premium: isArchive(a.publishedAt) })), page, limit, total });
+});
+
+const factsQuery = z.object({ exams: listQuery.shape.exams });
+
+/**
+ * "Today in 5 facts": Prelims facts from the most important stories of the last
+ * 36 hours (the last 7 days if there are too few), one per story before taking a
+ * second from any. In Hindi, only stories with a published Hindi version, unless
+ * that leaves fewer than three facts.
+ */
+router.get('/facts/today', publicCache(300), validate(factsQuery, 'query'), async (req, res) => {
+  const { exams } = req.valid.query;
+  const lang = langOf(req);
+  const base = { status: 'published', importance: { $gte: 3 }, 'keyPoints.0': { $exists: true } };
+  if (exams?.length) base.$or = [{ 'tags.exams': { $in: exams } }, { 'tags.exams': { $size: 0 } }, { 'tags.exams': { $exists: false } }];
+  const find = (hours) => Article.find({ ...base, publishedAt: { $gte: new Date(Date.now() - hours * 3600 * 1000) } })
+    .sort({ importance: -1, publishedAt: -1 }).limit(10).lean();
+  let articles = await find(36);
+  if (articles.length < 3) articles = await find(7 * 24);
+
+  const pick = (texts) => {
+    const out = [];
+    for (let round = 0; out.length < 5 && round < 3; round += 1) {
+      for (const { a, t } of texts) {
+        const fact = t.keyPoints?.[round];
+        if (fact && out.length < 5) out.push({ text: fact, articleId: a._id, title: t.title, subject: a.tags?.subjects?.[0] || null, importance: a.importance });
+      }
+    }
+    return out;
+  };
+  const all = articles.map((a) => ({ a, t: articleText(a, lang) }));
+  let facts = pick(all.filter(({ t }) => t.lang === lang));
+  let factsLang = lang;
+  if (lang === 'hi' && facts.length < 3) { facts = pick(articles.map((a) => ({ a, t: articleText(a, 'en') }))); factsLang = 'en'; }
+  res.json({ lang: factsLang, facts });
 });
 
 /**

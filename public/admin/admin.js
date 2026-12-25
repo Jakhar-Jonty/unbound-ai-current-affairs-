@@ -606,12 +606,45 @@ async function hindiView() {
       : h('p', { class: 'muted' }, status === 'in_review' ? 'Nothing waiting for Hindi review.' : status === 'failed' ? 'No failed translations.' : 'Every published article has a Hindi translation.'));
 }
 
+/** Exam dates for the app's countdown ("UPSC Prelims in 142 days"). Admins edit them. */
+async function examDatesPanel() {
+  const { settings } = await api('/admin/settings');
+  const isAdmin = me.role === 'admin';
+  const today = new Date().toISOString().slice(0, 10);
+  const tbody = h('tbody');
+  const addRow = (e = {}) => {
+    const row = h('tr', {},
+      h('td', {}, h('select', { 'data-f': 'exam', disabled: !isAdmin, 'aria-label': 'Exam' }, Object.entries(EXAMS).map(([k, label]) => h('option', { value: k, selected: k === (e.exam || 'upsc') }, label)))),
+      h('td', {}, h('input', { 'data-f': 'name', value: e.name || '', placeholder: 'UPSC Prelims 2027', disabled: !isAdmin, 'aria-label': 'Name' })),
+      h('td', {}, h('input', { 'data-f': 'nameHi', value: e.nameHi || '', placeholder: 'यूपीएससी प्रारंभिक परीक्षा 2027', lang: 'hi', disabled: !isAdmin, 'aria-label': 'Name in Hindi' })),
+      h('td', {}, h('input', { 'data-f': 'date', type: 'date', value: e.date || '', disabled: !isAdmin, 'aria-label': 'Date', style: 'width:auto' }),
+        e.date && e.date < today ? h('span', { class: 'muted' }, ' passed') : null),
+      isAdmin ? h('td', {}, h('button', { onclick: () => row.remove() }, 'Remove')) : h('td'));
+    tbody.append(row);
+  };
+  (settings.examDates || []).forEach(addRow);
+  const save = () => guarded(async () => {
+    const examDates = [...tbody.querySelectorAll('tr')].map((tr) => Object.fromEntries([...tr.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value.trim()])))
+      .filter((e) => e.name || e.date);
+    await api('/admin/settings', { method: 'PATCH', body: { examDates } });
+    toast('Exam dates saved'); render();
+  });
+  return h('div', { class: 'panel' },
+    h('h1', {}, 'Exam dates (app countdown)'),
+    h('p', { class: 'muted' }, 'The app shows “UPSC Prelims 2027 in 142 days” on the home screen for the first upcoming exam the user has picked (UPSC if they picked none). Past dates are hidden automatically. Use official dates; leave empty to show no countdown. Needs app version 1.2.0 or later.'),
+    h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Exam'), h('th', {}, 'Name'), h('th', {}, 'Name in Hindi'), h('th', {}, 'Date'), h('th', {}))), tbody),
+    isAdmin ? h('div', { class: 'row', style: 'margin-top:8px' },
+      h('button', { onclick: () => addRow() }, 'Add exam'),
+      h('button', { class: 'primary', onclick: save }, 'Save')) : h('p', { class: 'muted' }, 'Only admins can change this'));
+}
+
 async function pipelineView() {
-  const [dash, runs, failed, autoPanel] = await Promise.all([api('/admin/dashboard'), api('/admin/jobs/runs?limit=20'), api('/admin/raw-items?status=failed&limit=20'), autoPublishPanel()]);
+  const [dash, runs, failed, autoPanel, examPanel] = await Promise.all([api('/admin/dashboard'), api('/admin/jobs/runs?limit=20'), api('/admin/raw-items?status=failed&limit=20'), autoPublishPanel(), examDatesPanel()]);
   const isAdmin = me.role === 'admin';
   const counts = (o) => Object.entries(o).map(([k, v]) => `${k.replace('_', ' ')}: ${v}`).join(' · ') || '—';
   return h('div', {},
     autoPanel,
+    examPanel,
     h('div', { class: 'panel' },
       h('h1', {}, 'Content status'),
       h('p', {}, h('strong', {}, 'Feed items: '), counts(dash.rawItems)),
