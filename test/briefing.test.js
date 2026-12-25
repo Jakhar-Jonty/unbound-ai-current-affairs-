@@ -12,7 +12,7 @@ const { Article } = require('../src/modules/content/article.model');
 const { Briefing } = require('../src/modules/briefing/briefing.model');
 const { buildBriefing, buildTodayBriefings, cleanupOld } = require('../src/modules/briefing/build');
 const { validateScript } = require('../src/modules/briefing/script');
-const { joinParts, encodeMp3 } = require('../src/modules/briefing/tts');
+const { joinParts, encodeMp3, decodeAudio } = require('../src/modules/briefing/tts');
 const { createMockProvider } = require('../src/modules/pipeline/ai/mock');
 const { translateArticle } = require('../src/modules/pipeline/translate');
 const { publishHindi } = require('../src/modules/admin/translation.service');
@@ -185,4 +185,40 @@ test('script checks: word counts, Hindi, every story present', () => {
   assert.match(validateScript({ intro: 'word '.repeat(20), segments: [seg('a1')], outro: 'word '.repeat(20) }, stories, 'en').error, /missing for 1/);
   assert.match(validateScript({ intro: 'short', segments: [seg('a1'), seg('a2')], outro: 'word '.repeat(20) }, stories, 'en').error, /intro must be/);
   assert.match(validateScript({ intro: 'word '.repeat(20), segments: [seg('a1'), seg('a2')], outro: 'word '.repeat(20) }, stories, 'hi').error, /Hindi/);
+});
+
+test('decodeAudio keeps only the sound: WAV header and trailing C2PA chunk are dropped', () => {
+  const samples = Int16Array.from([0, 100, -100, 32767, -32768, 5]);
+  const raw = Buffer.from(samples.buffer);
+  const chunk = (id, body) => {
+    const head = Buffer.alloc(8);
+    head.write(id, 'latin1');
+    head.writeUInt32LE(body.length, 4);
+    return Buffer.concat([head, body, Buffer.alloc(body.length % 2)]);
+  };
+  const fmt = Buffer.alloc(16);
+  fmt.writeUInt16LE(1, 0); fmt.writeUInt16LE(1, 2); fmt.writeUInt32LE(22050, 4); fmt.writeUInt32LE(44100, 8); fmt.writeUInt16LE(2, 12); fmt.writeUInt16LE(16, 14);
+  const wav = (...chunks) => { const b = Buffer.concat([Buffer.from('WAVE'), ...chunks]); const h = Buffer.alloc(8); h.write('RIFF'); h.writeUInt32LE(b.length, 4); return Buffer.concat([h, b]); };
+
+  const r = decodeAudio(wav(chunk('fmt ', fmt), chunk('LIST', Buffer.alloc(7, 9)), chunk('data', raw), chunk('C2PA', Buffer.alloc(7708, 0x7f))), 'audio/wav');
+  assert.deepEqual([...r.pcm], [...samples]);
+  assert.equal(r.sampleRate, 22050);
+
+  const plain = decodeAudio(raw, 'audio/L16;codec=pcm;rate=16000');
+  assert.deepEqual([...plain.pcm], [...samples]);
+  assert.equal(plain.sampleRate, 16000);
+
+  assert.throws(() => decodeAudio(wav(chunk('fmt ', fmt)), 'audio/wav'), /no audio data/);
+  assert.throws(() => decodeAudio(raw, 'audio/mpeg'), /Unsupported/);
+});
+
+test('a used-up speech quota does not count as a failed attempt', async () => {
+  const editor = await makeUser('editor');
+  await publishedArticles(3, editor.user._id);
+  const limited = { ...fakeTts(), async speak() { throw Object.assign(new Error('quota exceeded'), { status: 429 }); } };
+  for (let i = 0; i < 4; i += 1) {
+    assert.equal((await buildBriefing({ lang: 'en', provider: createMockProvider(), tts: limited })).result, 'rate-limited');
+  }
+  assert.equal((await Briefing.findOne({ lang: 'en' })).audioAttempts, 0);
+  assert.equal((await buildBriefing({ lang: 'en', provider: createMockProvider(), tts: fakeTts() })).result, 'audio');
 });

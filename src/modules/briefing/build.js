@@ -86,7 +86,8 @@ async function buildBriefing({ lang, provider = createProvider(), tts = createTt
     await doc.save();
     return { lang, result: 'audio', segments: doc.segments.length, durationSec: audio.durationSec, bytes: audio.bytes };
   } catch (err) {
-    doc.audioAttempts = (doc.audioAttempts || 0) + 1;
+    // A used-up quota isn't a fault with this briefing: keep trying each hour until it resets.
+    if (!isRateLimit(err)) doc.audioAttempts = (doc.audioAttempts || 0) + 1;
     doc.audioError = String(err.message || err).slice(0, 500);
     await doc.save();
     if (isRateLimit(err)) return { lang, result: 'rate-limited' };
