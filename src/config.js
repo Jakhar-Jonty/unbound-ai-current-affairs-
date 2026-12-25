@@ -53,6 +53,8 @@ const config = {
     fromHour: int('BRIEFING_FROM_HOUR', 6),
   },
   pipeline: {
+    // Headline + summary similarity above which a new article waits for an editor as a possible duplicate.
+    duplicateThreshold: Number(process.env.DUPLICATE_THRESHOLD || 0.4),
     batchSize: int('PIPELINE_BATCH_SIZE', 10),
     concurrency: int('PIPELINE_CONCURRENCY', 2),
     maxAttempts: int('PIPELINE_MAX_ATTEMPTS', 3),

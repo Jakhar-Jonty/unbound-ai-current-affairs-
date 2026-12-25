@@ -10,9 +10,12 @@ const { PROMPT_VERSION, SYSTEM_PROMPT, buildUserPrompt, OUTPUT_JSON_SCHEMA, with
 const { fetchText } = require('./ingest');
 const { extractArticleText } = require('../../lib/text');
 const { mapWithConcurrency } = require('../../lib/pool');
+const { similarTo } = require('./similarity');
 
 const STALE_PROCESSING_MS = 30 * 60 * 1000;
 const MAX_SOURCES_PER_PROMPT = 4;
+const RECENT_HOURS = 72;
+const MAX_RECENT_IN_PROMPT = 5;
 
 const stamp = () => ({ status: 'processing', processingStartedAt: new Date() });
 
@@ -84,21 +87,12 @@ async function markItems(items, set) {
 }
 
 /**
- * If an article already exists for this story (or shares a source URL), new
- * coverage is added to it while it is still in review. Published, rejected and
- * retracted articles are never changed by the pipeline.
+ * Adds new coverage to an existing article while it is still in review. Published,
+ * rejected and retracted articles are never changed: the items are skipped with a
+ * link to the article that covers them.
  */
-async function handleExistingStory(items, fetchImpl) {
+async function attachToArticle(existing, items, fetchImpl, { skipReason } = {}) {
   const storyKey = items[0].storyKey;
-  const urls = items.map((i) => i.url);
-  let existing = await Article.findOne({
-    $or: [{ 'sources.url': { $in: urls } }, ...(storyKey ? [{ storyKey }] : [])],
-  }).sort({ createdAt: 1 });
-  if (!existing) return null;
-  // A merged duplicate points at the article that now holds the story.
-  for (let hops = 0; existing?.mergedInto && hops < 5; hops += 1) existing = await Article.findById(existing.mergedInto);
-  if (!existing) return null;
-
   const known = new Set(existing.sources.map((src) => src.url));
   const fresh = items.filter((i) => !known.has(i.url));
   if (!fresh.length) {
@@ -107,7 +101,7 @@ async function handleExistingStory(items, fetchImpl) {
   }
   if (!['in_review', 'draft'].includes(existing.status)) {
     // Published, retracted or rejected by an editor: don't change it or bring the story back.
-    await markItems(items, { status: 'skipped', skipReason: `already_covered_${existing.status}`, article: existing._id });
+    await markItems(items, { status: 'skipped', skipReason: skipReason || `already_covered_${existing.status}`, article: existing._id });
     return 'skipped';
   }
   const now = new Date();
@@ -121,6 +115,59 @@ async function handleExistingStory(items, fetchImpl) {
   await markItems(fresh, { status: 'processed', article: existing._id, attachedLater: true, lastError: null });
   await markItems(items.filter((i) => known.has(i.url)), { status: 'skipped', skipReason: 'duplicate_source', article: existing._id });
   return 'attached';
+}
+
+/** Follows merged duplicates to the article that now holds the story. */
+async function resolveMerged(article) {
+  let a = article;
+  for (let hops = 0; a?.mergedInto && hops < 5; hops += 1) a = await Article.findById(a.mergedInto);
+  return a;
+}
+
+/** If an article already exists for this story (same storyKey or a shared source URL), new coverage goes to it. */
+async function handleExistingStory(items, fetchImpl) {
+  const storyKey = items[0].storyKey;
+  const urls = items.map((i) => i.url);
+  const existing = await resolveMerged(await Article.findOne({
+    $or: [{ 'sources.url': { $in: urls } }, ...(storyKey ? [{ storyKey }] : [])],
+  }).sort({ createdAt: 1 }));
+  if (!existing) return null;
+  return attachToArticle(existing, items, fetchImpl);
+}
+
+/** Articles from the last 72 hours that a new story could repeat. */
+function recentArticles() {
+  return Article.find({
+    status: { $in: ['published', 'in_review', 'draft'] },
+    mergedInto: null,
+    createdAt: { $gte: new Date(Date.now() - RECENT_HOURS * 3600 * 1000) },
+  }).select('title summary status createdAt publishedAt').sort({ createdAt: -1 }).limit(300).lean();
+}
+
+const asDoc = (a) => ({ title: a.title, description: a.summary });
+
+/**
+ * The recent articles most like these reports (shown to the AI, which decides whether
+ * it is the same event). Word overlap only picks candidates, so the bar is low.
+ */
+function duplicateCandidates(ranked, pool) {
+  if (!pool.length) return [];
+  const target = { title: ranked[0].title, description: ranked.map((i) => i.description || '').join(' ') };
+  return similarTo(target, pool.map(asDoc), { threshold: 0.12, minSharedTitleWords: 1 })
+    .slice(0, MAX_RECENT_IN_PROMPT)
+    .map((m) => pool[m.index]);
+}
+
+/**
+ * Safety net after writing: a recent article with a very similar headline and summary.
+ * Such an article isn't published automatically; an editor merges or publishes it.
+ */
+function closeDuplicate(out, pool) {
+  if (!pool.length) return null;
+  const [best] = similarTo({ title: out.title, description: out.summary }, pool.map(asDoc), {
+    threshold: config.pipeline.duplicateThreshold, minSharedTitleWords: 3,
+  });
+  return best ? { article: pool[best.index], score: best.score } : null;
 }
 
 /**
@@ -154,17 +201,32 @@ async function processStory(items, { provider, fetchImpl, maxAttempts, run }) {
     const withText = await Promise.all(items.map(async (i) => ({ ...i.toObject(), fullText: await loadFullText(i, fetchImpl) })));
     const ranked = rankSources(withText);
     const promptSources = ranked.slice(0, MAX_SOURCES_PER_PROMPT);
+    const pool = await recentArticles();
+    const candidates = duplicateCandidates(ranked, pool);
+    const recent = candidates.map((a) => ({
+      id: String(a._id), title: a.title, summary: a.summary, date: (a.publishedAt || a.createdAt).toISOString().slice(0, 10),
+    }));
     const result = await provider.generateJSON({
       system: SYSTEM_PROMPT,
-      prompt: buildUserPrompt(promptSources),
+      prompt: buildUserPrompt(promptSources, recent),
       schema: provider.supportsArrayBounds ? withArrayBounds(OUTPUT_JSON_SCHEMA) : OUTPUT_JSON_SCHEMA,
       schemaName: 'current_affairs_item',
-      context: { item: promptSources[0], items: promptSources },
+      context: { item: promptSources[0], items: promptSources, recent },
     });
 
     const parsed = parseGeneratedOutput(result.data);
     if (!parsed.success) throw new Error(`AI output failed validation: ${parsed.error}`);
     const out = parsed.data;
+
+    // The AI found an article we already have about the same event, with nothing new.
+    const dupId = String(out.duplicateOf || '').trim();
+    if (dupId && recent.some((r) => r.id === dupId)) {
+      const existing = await resolveMerged(await Article.findById(dupId));
+      if (existing) {
+        const r = await attachToArticle(existing, items, fetchImpl, { skipReason: `duplicate_story: ${String(out.relevanceReason || '').slice(0, 300)}` });
+        return r === 'attached' ? 'attached' : 'duplicate';
+      }
+    }
 
     if (!out.relevant) {
       await markItems(items, { status: 'skipped', skipReason: out.relevanceReason || 'not_relevant' });
@@ -217,6 +279,12 @@ async function processStory(items, { provider, fetchImpl, maxAttempts, run }) {
       })),
     );
     await markItems(items, { status: 'processed', article: article._id, lastError: null });
+    const near = closeDuplicate(out, pool);
+    if (near) {
+      article.set('review', { notes: `Possible duplicate of “${near.article.title}” (${near.article.status}). Merge it, or publish it if it's a new development.`, held: true });
+      await article.save();
+      return (await getSetting('autoPublish')) ? 'held' : 'created';
+    }
     if (await getSetting('autoPublish')) {
       const editorial = require('../admin/editorial.service');
       const gate = await editorial.checkAutoPublish(article);
@@ -274,6 +342,7 @@ async function generateContent({
     published: count('published'),
     held: count('held'),
     attached: count('attached'),
+    duplicates: count('duplicate'),
     skipped: count('skipped'),
     retry: count('retry'),
     failed: count('failed'),

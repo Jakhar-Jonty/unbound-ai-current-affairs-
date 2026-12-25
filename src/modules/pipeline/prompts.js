@@ -3,7 +3,7 @@ const { z } = require('zod');
 const { EXAMS, EXAM_KEYS, GS_PAPERS, GS_PAPER_KEYS, SUBJECTS, SUBJECT_KEYS } = require('../taxonomy/taxonomy');
 
 /** Bump whenever the prompt or schema changes, so content can be traced to the prompt that made it. */
-const PROMPT_VERSION = 'exams-ca-v7';
+const PROMPT_VERSION = 'exams-ca-v8';
 
 /** How exam value is rated, shared by article generation and the backlog scoring job. */
 const IMPORTANCE_RUBRIC = `Importance: rate every relevant item from 1 to 5 for how likely it is to matter in these exams, and explain why in importanceReason (one sentence):
@@ -44,6 +44,8 @@ Also relevant (mainly for ssc, railways, banking and defence): appointments to h
 
 Not relevant: local or district news (a road, bridge, flyover or civic project in one city, a district official's posting, a local protest, a wildlife sighting near a village); routine crime and arrests; statements, allegations and campaigning by political parties and politicians; court hearings that only concern a named person's case or conduct, with no legal principle at stake; seminars, workshops, minor or private award ceremonies and celebrity remarks; routine league matches and minor sports results; markets and stock tips; opinion pieces without new facts; live blogs that only repeat an update. A local event is relevant only if it raises a national policy, legal or constitutional issue, and then the explainer must be about that issue.
 
+Already covered: the input may list articles we published in the last few days. If these reports are about the same event as one of them and add no significant new development, it is a duplicate: set relevant=false, duplicateOf to that article's id, and relevanceReason to "Same event as: <its title>". A real new development is not a duplicate (a bill passed after it was introduced, a verdict after a hearing, a final decision after a proposal, new official figures, a major new turn): then set duplicateOf to "" and make the explainer about what is new. More reports, reactions or a rescue update on the same event are not a new development. When no articles are listed, or none is the same event, duplicateOf is "".
+
 When relevant=false, fill the remaining fields with empty strings, empty arrays (including exams), importance 1, gsPaper "PRELIMS" and no questions.
 
 Format: students use these articles to revise, so every article has the same sections, each with one job:
@@ -74,10 +76,13 @@ ${item.fullText || item.description || '(no text beyond the headline)'}
 }
 
 /** One or more reports of the same event. */
-function buildUserPrompt(items) {
+function buildUserPrompt(items, recent = []) {
   const list = Array.isArray(items) ? items : [items];
   const intro = list.length > 1 ? `These ${list.length} reports cover the same event.\n\n` : '';
-  return `${intro}${list.map((it, i) => sourceBlock(it, i + 1)).join('\n\n')}
+  const covered = recent.length
+    ? `\n\nAlready covered in the last few days (check for duplicates):\n${recent.map((a) => `- id ${a.id} (${a.date}): ${a.title}. ${a.summary}`).join('\n')}`
+    : '';
+  return `${intro}${list.map((it, i) => sourceBlock(it, i + 1)).join('\n\n')}${covered}
 
 Write one explainer and its questions as JSON matching the schema.`;
 }
@@ -99,10 +104,11 @@ const questionJsonSchema = {
 const OUTPUT_JSON_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['relevant', 'relevanceReason', 'importance', 'importanceReason', 'title', 'summary', 'body', 'background', 'keyPoints', 'mainsAngle', 'upscRelevance', 'exams', 'gsPaper', 'subjects', 'keywords', 'factsToVerify', 'questions'],
+  required: ['relevant', 'relevanceReason', 'duplicateOf', 'importance', 'importanceReason', 'title', 'summary', 'body', 'background', 'keyPoints', 'mainsAngle', 'upscRelevance', 'exams', 'gsPaper', 'subjects', 'keywords', 'factsToVerify', 'questions'],
   properties: {
     relevant: { type: 'boolean' },
     relevanceReason: { type: 'string' },
+    duplicateOf: { type: 'string', description: 'Id of an already-covered article about the same event with nothing new, else ""' },
     importance: { type: 'integer', description: '1 (trivial) to 5 (must-know) for exam value' },
     importanceReason: { type: 'string', description: 'One sentence on why this rating' },
     title: { type: 'string' },
@@ -166,6 +172,7 @@ const generatedOutput = z.discriminatedUnion('relevant', [
   z.object({
     relevant: z.literal(true),
     relevanceReason: z.string(),
+    duplicateOf: z.string().default(''),
     importance: z.number().int().min(1).max(5),
     importanceReason: z.string().trim().max(500).default(''),
     title: z.string().trim().min(5).max(200),

@@ -76,32 +76,34 @@ router.get('/feedback', validate(listQuery, 'query'), async (req, res) => {
   });
 });
 
-// Latest comments across all articles, lowest ratings first when asked.
+// Latest ratings across all articles, newest first: only those with a comment unless
+// withComment=false (then star-only ratings too).
 router.get('/feedback/comments', validate(pagination.extend({
   maxRating: z.coerce.number().int().min(1).max(5).default(5),
   days: z.coerce.number().int().refine((d) => [0, 7, 30, 90].includes(d)).default(30),
+  withComment: z.enum(['true', 'false']).default('true'),
 }), 'query'), async (req, res) => {
-  const { page, limit, maxRating, days } = req.valid.query;
-  const filter = { ...since(days), rating: { $lte: maxRating }, comment: { $exists: true, $ne: '' } };
+  const { page, limit, maxRating, days, withComment } = req.valid.query;
+  const filter = { ...since(days), rating: { $lte: maxRating }, ...(withComment === 'true' ? { comment: { $exists: true, $ne: '' } } : {}) };
   const [items, total] = await Promise.all([
     ArticleFeedback.find(filter).sort({ updatedAt: -1 }).skip((page - 1) * limit).limit(limit)
-      .populate('user', 'name').populate('article', 'title').lean(),
+      .populate('user', 'name email').populate('article', 'title').lean(),
     ArticleFeedback.countDocuments(filter),
   ]);
-  res.json({ items: items.map(presentForAdmin), page, limit, total });
+  res.json({ items: items.map((f) => presentForAdmin(f, req.user)), page, limit, total });
 });
 
 // Every rating and comment on one article, for its page in the admin panel.
 router.get('/articles/:id/feedback', async (req, res) => {
   const id = objectId.parse(req.params.id);
   const [items, agg] = await Promise.all([
-    ArticleFeedback.find({ article: id }).sort({ updatedAt: -1 }).limit(200).populate('user', 'name').lean(),
+    ArticleFeedback.find({ article: id }).sort({ updatedAt: -1 }).limit(200).populate('user', 'name email').lean(),
     ArticleFeedback.aggregate([
       { $match: { article: new mongoose.Types.ObjectId(id) } },
       { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },
     ]),
   ]);
-  res.json({ count: agg[0]?.count || 0, avg: agg[0] ? Math.round(agg[0].avg * 100) / 100 : null, items: items.map(presentForAdmin) });
+  res.json({ count: agg[0]?.count || 0, avg: agg[0] ? Math.round(agg[0].avg * 100) / 100 : null, items: items.map((f) => presentForAdmin(f, req.user)) });
 });
 
 // ---------- Suggestion box ----------
@@ -113,7 +115,7 @@ router.get('/suggestions', validate(pagination.extend({
   const filter = { ...(status ? { status } : {}), ...(kind ? { kind } : {}) };
   const [items, total, counts, appRatings] = await Promise.all([
     Suggestion.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
-      .populate('user', 'name').populate('handledBy', 'name').lean(),
+      .populate('user', 'name email').populate('handledBy', 'name').lean(),
     Suggestion.countDocuments(filter),
     Suggestion.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]),
     Suggestion.aggregate([{ $match: { kind: 'app', rating: { $gte: 1 } } }, { $group: { _id: '$rating', n: { $sum: 1 } } }]),
@@ -125,7 +127,7 @@ router.get('/suggestions', validate(pagination.extend({
       id: s._id, kind: s.kind, message: s.message || '', rating: s.rating, lang: s.lang, appVersion: s.appVersion, platform: s.platform,
       status: s.status, note: s.note || '', createdAt: s.createdAt, handledAt: s.handledAt,
       handledBy: s.handledBy ? { name: s.handledBy.name } : null,
-      user: s.user ? { id: s.user._id, name: String(s.user.name || '').split(' ')[0] || 'Reader' } : { name: 'Deleted account' },
+      user: reader(s.user, req.user),
     })),
     counts: Object.fromEntries(SUGGESTION_STATUSES.map((st) => [st, counts.find((c) => c._id === st)?.n || 0])),
     appRating: {
@@ -151,9 +153,16 @@ router.patch('/suggestions/:id', validate(z.object({
   res.json({ suggestion: { id: s._id, status: s.status, note: s.note || '' } });
 });
 
-// Readers are shown by first name only: enough to spot one person rating everything low,
-// without putting emails in front of every editor.
-function presentForAdmin(f) {
+/**
+ * Who sent a rating or suggestion: full name for all staff; email only for admins, so
+ * editors don't see every reader's address.
+ */
+function reader(user, viewer) {
+  if (!user) return { name: 'Deleted account' };
+  return { id: user._id, name: String(user.name || '').trim() || 'Reader', ...(viewer?.role === 'admin' && user.email ? { email: user.email } : {}) };
+}
+
+function presentForAdmin(f, viewer) {
   return {
     id: f._id,
     rating: f.rating,
@@ -161,7 +170,7 @@ function presentForAdmin(f) {
     lang: f.lang,
     articleVersion: f.articleVersion,
     updatedAt: f.updatedAt,
-    reader: f.user ? { id: f.user._id, name: String(f.user.name || '').split(' ')[0] || 'Reader' } : { name: 'Deleted account' },
+    reader: reader(f.user, viewer),
     article: f.article && f.article.title !== undefined ? { _id: f.article._id, title: f.article.title } : undefined,
   };
 }

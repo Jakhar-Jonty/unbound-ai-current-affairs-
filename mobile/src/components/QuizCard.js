@@ -7,14 +7,58 @@ import { useAuth } from '../lib/auth';
 import { Button, Card, T } from './ui';
 import { useT } from '../lib/i18n';
 
-/** "Today's quiz" call to action, inverted (black on light, ivory on dark) to stand out. */
-export default function TodayQuizCard() {
+/** One-line version of the card, for the home screen when there's nothing to start. */
+function QuizRow({ icon, title, subtitle, onPress, action }) {
+  const c = useTheme();
+  return (
+    <Card
+      onPress={onPress}
+      accessibilityLabel={[title, subtitle].filter(Boolean).join('. ')}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, marginBottom: spacing.sm }}
+    >
+      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon} size={18} color={c.text} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <T variant="heading" numberOfLines={1}>{title}</T>
+        {subtitle ? <T variant="small" color="textSecondary" numberOfLines={2} style={{ marginTop: 1 }}>{subtitle}</T> : null}
+      </View>
+      {action || (onPress ? <Ionicons name="chevron-forward" size={20} color={c.textMuted} /> : null)}
+    </Card>
+  );
+}
+
+/**
+ * "Today's quiz" call to action, inverted (black on light, ivory on dark) to stand out.
+ * `compact` (home screen): once the quiz is done, or before it's out, it shrinks to one
+ * line so the day's stories come first; the big card stays for starting the quiz.
+ */
+export default function TodayQuizCard({ compact = false }) {
   const c = useTheme();
   const { data, isLoading, error, refetch } = useTodayQuiz();
   const { user } = useAuth();
   const { t } = useT();
   const guest = !user?.id;
   const { data: guestDone } = useGuestQuiz(guest ? data?.quiz?.id : null);
+
+  if (compact) {
+    if (isLoading) return null;
+    if (error?.status === 404) return <QuizRow icon="time-outline" title={t('quizCard.onItsWay')} subtitle={t('quizCard.onItsWayShort')} />;
+    if (error) {
+      return <QuizRow icon="flash-outline" title={t('quizCard.couldNotLoad')} action={<Button title={t('common.tryAgain')} variant="outline" onPress={() => refetch()} />} />;
+    }
+    const doneCompact = data.myAttempt || (guestDone ? { ...guestDone.result, id: 'guest', guest: true } : null);
+    if (doneCompact) {
+      return (
+        <QuizRow
+          icon="checkmark-circle"
+          title={t('quizCard.scoredShort', { score: doneCompact.score, total: doneCompact.total })}
+          subtitle={doneCompact.guest ? t('quizCard.guestDoneShort') : t('quizCard.review')}
+          onPress={() => router.push(doneCompact.guest ? `/result/guest?quiz=${data.quiz.id}` : `/result/${doneCompact.id}`)}
+        />
+      );
+    }
+  }
 
   let body;
   if (isLoading) {

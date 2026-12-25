@@ -98,7 +98,14 @@ test('editors see averages, lowest first, and comments; readers cannot', async (
   assert.equal(comments.body.total, 1);
   assert.equal(comments.body.items[0].comment, 'Facts missing');
   assert.equal(comments.body.items[0].article.title, bad.title);
-  assert.equal(comments.body.items[0].reader.email, undefined, 'no emails');
+  assert.equal(comments.body.items[0].reader.email, undefined, 'no emails for editors');
+  assert.equal(comments.body.items[0].reader.name, readers[0].user.name, 'full name');
+
+  // All ratings (star-only too), and emails for admins.
+  const admin = await makeUser('admin');
+  const all = await http().get('/api/v1/admin/feedback/comments?withComment=false').set(admin.auth);
+  assert.equal(all.body.total, 6);
+  assert.ok(all.body.items.every((f) => f.reader.email && f.reader.name));
 
   const one = await http().get(`/api/v1/admin/articles/${bad._id}/feedback`).set(editor.auth);
   assert.equal(one.status, 200);

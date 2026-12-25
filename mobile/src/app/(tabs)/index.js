@@ -166,7 +166,7 @@ export default function Today() {
           <VerifyEmailBanner />
           {!user ? <View style={{ height: spacing.sm }} /> : null}
           <ExamCountdown exams={exams} />
-          <TodayQuizCard />
+          <TodayQuizCard compact />
           <WeeklyRecapCard />
           {topItems.length ? <View style={{ marginTop: spacing.md }}><ArticleCard article={topItems[0]} featured /></View> : null}
           <AlsoImportant items={topItems.slice(1)} />
