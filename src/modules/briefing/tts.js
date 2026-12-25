@@ -7,7 +7,7 @@ const config = require('../../config');
  */
 
 const STYLE = {
-  en: 'Read this in a warm, clear Indian English news presenter voice, at a calm, steady pace:',
+  en: 'You are a friendly Indian radio host talking to one student you know well. Say this the way a real person speaks: conversational and engaged, natural Indian English, varied pitch and rhythm, small natural pauses, emphasis on the key names and numbers, at a normal lively talking speed. Keep your energy up to the end of every sentence. Do not sound like you are reading:',
   hi: 'Read this in a warm, clear Hindi news presenter voice (like Akashvani), at a calm, steady pace:',
 };
 

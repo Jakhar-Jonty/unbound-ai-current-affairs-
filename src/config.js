@@ -45,7 +45,7 @@ const config = {
   briefing: {
     tts: process.env.BRIEFING_TTS || (process.env.GEMINI_API_KEY ? 'gemini' : 'off'),
     ttsModel: process.env.BRIEFING_TTS_MODEL || 'gemini-3.8-flash-tts',
-    voices: { en: process.env.BRIEFING_VOICE_EN || 'Kore', hi: process.env.BRIEFING_VOICE_HI || 'Kore' },
+    voices: { en: process.env.BRIEFING_VOICE_EN || 'Sulafat', hi: process.env.BRIEFING_VOICE_HI || 'Kore' },
     dir: process.env.BRIEFING_AUDIO_DIR || require('node:path').join(__dirname, '..', 'data', 'briefings'),
     keepDays: int('BRIEFING_KEEP_DAYS', 7),
     // Hourly; builds each language once a day from 6 AM IST.
