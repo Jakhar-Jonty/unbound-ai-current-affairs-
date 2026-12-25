@@ -34,6 +34,17 @@ function createMockProvider() {
     model: 'mock-1',
     async generateJSON({ context }) {
       if (context?.kind === 'translate') return mockTranslate(context);
+      // Briefing script: "[bad-script]" in a title returns a script missing that story.
+      if (context?.kind === 'briefing') {
+        const hi = context.lang === 'hi';
+        const pad = (s) => `${s} ${hi ? 'यह खबर परीक्षा के लिए महत्वपूर्ण है और इसे ध्यान से याद रखें।' : 'This matters for the exam, and here is the fact worth remembering from it.'}`.repeat(2);
+        const data = {
+          intro: hi ? 'नमस्ते। आज की ब्रीफिंग में आपका स्वागत है। आज की बड़ी खबरें सुनिए।' : 'Hello and welcome to today’s briefing. Here are the big stories you need to know today.',
+          segments: context.stories.filter((s) => !s.title.includes('[bad-script]')).map((s) => ({ id: s.id, text: pad(`${s.title}. ${s.summary}`) })),
+          outro: hi ? 'आज के तीन तथ्य याद रखें। और आज का क्विज़ ज़रूर हल करें।' : 'Remember three facts from today. And don’t forget to take today’s quiz.',
+        };
+        return { raw: JSON.stringify(data), data, model: 'mock-1' };
+      }
       if (context?.kind === 'importance') {
         const t = context.article?.title || '';
         const importance = t.includes('[low]') ? 2 : t.includes('[mid]') ? 3 : 4;

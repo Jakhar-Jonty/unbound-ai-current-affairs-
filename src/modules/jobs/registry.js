@@ -29,6 +29,13 @@ const jobs = {
     lockTtlMs: 30 * 60 * 1000,
     handler: ({ params } = {}) => require('../pipeline/score').scoreRecent(params?.days ? { days: Number(params.days) } : {}),
   },
+  // Daily audio briefing: AI script, voiced once a day per language (see config.briefing).
+  'briefing-audio': {
+    name: 'briefing-audio',
+    schedule: config.briefing.cron,
+    lockTtlMs: 30 * 60 * 1000,
+    handler: ({ log, params } = {}) => require('../briefing/build').buildTodayBriefings({ log, force: params?.force === true || params?.force === 'true' }),
+  },
   'translate-content': {
     name: 'translate-content',
     schedule: config.pipeline.cron.translate,

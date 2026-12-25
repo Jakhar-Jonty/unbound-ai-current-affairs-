@@ -373,6 +373,11 @@ const D = {
   'brief.emptyHi': ['No stories are in Hindi yet. Switch to English, or check back after the Hindi versions are published.', 'अभी कोई खबर हिंदी में नहीं है। अंग्रेज़ी चुनें, या हिंदी संस्करण प्रकाशित होने के बाद देखें।'],
   'brief.noHindiVoice': ['Your phone has no Hindi voice installed, so the briefing may sound wrong. Add a Hindi voice in your phone’s text-to-speech settings.', 'आपके फ़ोन में हिंदी आवाज़ इंस्टॉल नहीं है, इसलिए ब्रीफ़िंग ठीक से नहीं सुनाई दे सकती। फ़ोन की टेक्स्ट-टू-स्पीच सेटिंग में हिंदी आवाज़ जोड़ें।'],
   'brief.minutes': ['About {n} min', 'लगभग {n} मिनट'],
+  'brief.introAudio': ['The day’s top stories, explained for your exam in about five minutes.', 'दिन की मुख्य खबरें, परीक्षा के नज़रिए से, लगभग पाँच मिनट में।'],
+  'brief.outroPart': ['Recap', 'दोहराव'],
+  'brief.position': ['Playback position', 'प्लेबैक की स्थिति'],
+  'brief.loading': ['Loading audio…', 'ऑडियो लोड हो रहा है…'],
+  'brief.audioFailed': ['The audio couldn’t load, so your phone’s voice will read the briefing.', 'ऑडियो लोड नहीं हो सका, इसलिए आपके फ़ोन की आवाज़ ब्रीफ़िंग पढ़ेगी।'],
 
   // ---------- practice ----------
   'practice.complete': ['PRACTICE COMPLETE', 'अभ्यास पूरा'],
