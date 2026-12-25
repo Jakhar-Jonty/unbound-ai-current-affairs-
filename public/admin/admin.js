@@ -121,13 +121,20 @@ function avgLabel(avg) {
   return h('span', { class: avg <= 2.5 ? 'rating low' : 'rating', title: `Average ${avg} of 5` }, `${avg.toFixed(1)} ★`);
 }
 
+/** Reader's name, and for admins their email (opens their entry in Users). */
+function readerLabel(r) {
+  return h('span', {}, h('strong', {}, r.name),
+    r.email ? h('div', {}, h('a', { href: `#/users?q=${encodeURIComponent(r.email)}` }, r.email)) : null);
+}
+
 function feedbackRow(f, withArticle) {
   return h('tr', {},
     h('td', { class: 'importance high', style: 'white-space:nowrap' }, stars(f.rating)),
     h('td', {},
       withArticle && f.article ? h('div', {}, h('a', { href: `#/article/${f.article._id}` }, f.article.title)) : null,
       f.comment ? h('div', { lang: f.lang === 'hi' ? 'hi' : undefined, style: 'white-space:pre-wrap' }, f.comment) : h('span', { class: 'muted' }, 'No comment')),
-    h('td', { class: 'muted', style: 'white-space:nowrap' }, `${f.reader.name} · ${f.lang === 'hi' ? 'Hindi' : 'English'}${f.articleVersion ? ` · v${f.articleVersion}` : ''}`, h('div', {}, fmt(f.updatedAt))));
+    h('td', { style: 'white-space:nowrap' }, readerLabel(f.reader),
+      h('div', { class: 'muted' }, `${f.lang === 'hi' ? 'Hindi' : 'English'}${f.articleVersion ? ` · v${f.articleVersion}` : ''} · ${fmt(f.updatedAt)}`)));
 }
 
 /** Ratings and comments on one article, shown on its page. */
@@ -147,13 +154,14 @@ async function feedbackView() {
   const sort = params.get('sort') || 'lowest';
   const days = params.get('days') || '30';
   const minRatings = params.get('min') || '1';
+  const show = params.get('show') || 'all';
   const go = (changes) => {
-    const p = new URLSearchParams({ sort, days, min: minRatings, ...changes });
+    const p = new URLSearchParams({ sort, days, min: minRatings, show, ...changes });
     location.hash = `#/feedback?${p}`;
   };
   const [{ overall, items, total }, comments] = await Promise.all([
     api(`/admin/feedback?sort=${sort}&days=${days}&minRatings=${minRatings}&limit=50`),
-    api(`/admin/feedback/comments?days=${days}&limit=30`),
+    api(`/admin/feedback/comments?days=${days}&limit=50&withComment=${show === 'comments'}`),
   ]);
   const select = (value, options, onchange, label) => h('select', { 'aria-label': label, style: 'width:auto', onchange: (e) => onchange(e.target.value) },
     options.map(([v, text]) => h('option', { value: v, selected: v === value }, text)));
@@ -192,10 +200,13 @@ async function feedbackView() {
           h('td', { class: 'muted' }, fmt(r.lastAt))))))
         : h('p', { class: 'muted' }, 'Nothing here.')),
     h('div', { class: 'panel' },
-      h('h1', {}, `Latest comments (${comments.total})`),
-      comments.items.length
-        ? h('table', {}, h('tbody', {}, comments.items.map((f) => feedbackRow(f, true))))
-        : h('p', { class: 'muted' }, 'No comments in this period.')));
+      h('div', { class: 'row', style: 'justify-content:space-between' },
+        h('h1', {}, `Latest ratings (${comments.total})`),
+        select(show, [['all', 'All ratings'], ['comments', 'Only with a comment']], (v) => go({ show: v }), 'Show')),
+      h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Rating'), h('th', {}, 'Article and comment'), h('th', {}, 'Reader'))),
+        h('tbody', {}, comments.items.map((f) => feedbackRow(f, true)))),
+      comments.items.length ? null : h('p', { class: 'muted' }, show === 'comments' ? 'No comments in this period.' : 'No ratings in this period.'),
+      comments.total > comments.items.length ? h('p', { class: 'muted' }, `Showing the latest ${comments.items.length}.`) : null));
 }
 
 const KINDS = { idea: 'Idea', problem: 'Problem', content: 'Content', other: 'Other', app: 'App rating' };
@@ -255,7 +266,8 @@ async function suggestionsView() {
         h('td', {},
           s.rating ? h('div', { class: 'importance high' }, stars(s.rating)) : null,
           s.message ? h('div', { lang: s.lang === 'hi' ? 'hi' : undefined, style: 'white-space:pre-wrap' }, s.message) : h('span', { class: 'muted' }, 'No comment'),
-          h('div', { class: 'muted' }, `${s.user.name} · ${fmt(s.createdAt)}${s.appVersion ? ` · app ${s.appVersion}` : ''}${s.platform ? ` · ${s.platform}` : ''}${s.lang === 'hi' ? ' · Hindi' : ''}`),
+          h('div', {}, readerLabel(s.user)),
+          h('div', { class: 'muted' }, `${fmt(s.createdAt)}${s.appVersion ? ` · app ${s.appVersion}` : ''}${s.platform ? ` · ${s.platform}` : ''}${s.lang === 'hi' ? ' · Hindi' : ''}`),
           s.handledBy ? h('div', { class: 'muted' }, `${s.status} by ${s.handledBy.name} · ${fmt(s.handledAt)}`) : null,
           h('div', { class: 'row', style: 'margin-top:6px' }, note,
             s.status !== 'seen' ? h('button', { onclick: () => setStatus(s, 'seen', note.value) }, 'Mark seen') : null,
