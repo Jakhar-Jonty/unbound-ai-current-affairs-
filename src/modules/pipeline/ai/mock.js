@@ -54,11 +54,18 @@ function createMockProvider() {
       const item = context?.item || {};
       const title = item.title || 'Untitled';
       if (title.includes('[fail]')) throw new Error('Mock provider failure');
+      // "[dup]": the same event as the first already-covered article shown, if any.
+      const recent = context?.recent || [];
+      if (title.includes('[dup]') && recent.length) {
+        const data = { relevant: false, relevanceReason: `Same event as: ${recent[0].title}`, duplicateOf: recent[0].id, importance: 1, importanceReason: '', title: '', summary: '', body: '', keyPoints: [], upscRelevance: '', exams: [], gsPaper: 'PRELIMS', subjects: [], keywords: [], factsToVerify: [], questions: [] };
+        return { raw: JSON.stringify(data), data, model: 'mock-1' };
+      }
       const data = title.includes('[irrelevant]')
         ? { relevant: false, relevanceReason: 'Not useful for exam preparation', importance: 1, importanceReason: '', title: '', summary: '', body: '', background: '', mainsAngle: { points: [], question: '' }, keyPoints: [], upscRelevance: '', exams: [], gsPaper: 'PRELIMS', subjects: [], keywords: [], factsToVerify: [], questions: [] }
         : {
           relevant: true,
           relevanceReason: 'Policy development relevant to governance',
+          duplicateOf: '',
           // Test hooks: "[low]" / "[mid]" / "[top]" in the headline set the rating.
           importance: title.includes('[low]') ? 2 : title.includes('[mid]') ? 3 : title.includes('[top]') ? 5 : 4,
           importanceReason: 'Mock rating',
