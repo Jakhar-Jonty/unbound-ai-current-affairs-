@@ -16,6 +16,7 @@ import ArticleCard, { ArticleMeta } from '../../components/ArticleCard';
 import TodayQuizCard from '../../components/QuizCard';
 import StreakBadge from '../../components/StreakBadge';
 import VerifyEmailBanner from '../../components/VerifyEmailBanner';
+import { ExamCountdown, TodayFacts, WeeklyRecapCard } from '../../components/HomeCards';
 import { Button, Card, Empty, ErrorView, ProgressBar, SectionTitle, T } from '../../components/ui';
 
 /** The article you started reading most recently but didn't finish. */
@@ -164,9 +165,12 @@ export default function Today() {
           </View>
           <VerifyEmailBanner />
           {!user ? <View style={{ height: spacing.sm }} /> : null}
+          <ExamCountdown exams={exams} />
           <TodayQuizCard />
+          <WeeklyRecapCard />
           {topItems.length ? <View style={{ marginTop: spacing.md }}><ArticleCard article={topItems[0]} featured /></View> : null}
           <AlsoImportant items={topItems.slice(1)} />
+          <TodayFacts exams={exams} />
           <BriefingCard />
           <ContinueReading />
           <FeedSwitch value={feed} onChange={(f) => update({ feed: f })} hasSubjects={subjects.length > 0} />

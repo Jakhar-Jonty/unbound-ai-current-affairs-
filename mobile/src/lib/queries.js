@@ -35,6 +35,30 @@ export function useArticles({ subject, subjects, exams, q } = {}) {
  * Top stories: the most important articles (rated 4–5) from the last 36 hours,
  * most important first. Empty until the server has rated recent articles.
  */
+/** "Today in 5 facts": Prelims facts from the day's most important stories. */
+export function useTodayFacts({ exams } = {}) {
+  const examList = exams?.length ? [...exams].sort().join(',') : undefined;
+  return useQuery({
+    queryKey: ['facts', { exams: examList }],
+    queryFn: ({ signal }) => api(`/facts/today${examList ? `?exams=${examList}` : ''}`, { signal }),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** The week's most important stories, for the Sunday recap. */
+export function useWeekTop({ exams } = {}) {
+  const examList = exams?.length ? [...exams].sort().join(',') : undefined;
+  return useQuery({
+    queryKey: ['articles', 'week', { exams: examList }],
+    queryFn: ({ signal }) => {
+      const params = new URLSearchParams({ sort: 'top', since: String(7 * 24), minImportance: '3', limit: '10' });
+      if (examList) params.set('exams', examList);
+      return api(`/articles?${params}`, { signal }).then((r) => r.items);
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
 export function useTopStories({ exams } = {}) {
   const examList = exams?.length ? [...exams].sort().join(',') : undefined;
   return useQuery({

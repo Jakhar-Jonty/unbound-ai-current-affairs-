@@ -119,6 +119,12 @@ Push notifications go only to users with the app installed, in their language (`
 - **Sunday** (with `weekly-mock`): the new mock test is live. **Saturday 18:00** (`mock-reminder`): to those who haven't taken it.
 - Users can turn off the daily reminder and the mock alerts in the app (Profile → Notifications), stored as `notificationPrefs`.
 
+### Home screen
+
+- **Exam countdown:** "UPSC Prelims 2027 · 147 days to go" for the first upcoming exam the user picked (UPSC if none). Admins set the dates on the admin dashboard under **Exam dates**. None are built in, so it stays hidden until dates are added.
+- **Today in 5 facts:** swipeable cards from `/facts/today`, each opening its article. In Hindi, only stories with published Hindi are used; if fewer than three facts remain, English facts are shown with a note.
+- **Weekly recap:** on Sundays (India time), a card opens the week's 10 most important stories followed by the weekly mock test.
+
 ### Audio briefing
 
 The `briefing-audio` job (hourly, from 6 AM IST) builds each day's briefing once per language:
@@ -251,7 +257,7 @@ All endpoints are under `/api/v1`. Authenticated endpoints take `Authorization: 
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/meta` | `minAppVersion`, `latestAppVersion` for update prompts |
+| GET | `/meta` | `minAppVersion`, `latestAppVersion` for update prompts; `examDates` (upcoming, soonest first) for the home countdown |
 | POST | `/auth/register` | `{ email, name, password }` → `{ user, token }` |
 | POST | `/auth/login` | `{ email, password }` → `{ user, token }` |
 | GET | `/auth/me` | Current user |
@@ -264,6 +270,7 @@ All endpoints are under `/api/v1`. Authenticated endpoints take `Authorization: 
 | PATCH | `/auth/me` | `{ name?, showOnLeaderboard?, preferredSubjects?, lang?, notificationPrefs? }` |
 | DELETE | `/auth/me` | `{ password }` permanently deletes the account and personal data |
 | GET | `/taxonomy` | GS papers and subjects |
+| GET | `/facts/today` | "Today in 5 facts": Prelims facts from the most important stories of the last 36 hours (7 days if too few), one per story first; `exams` filter, `?lang=hi` |
 | GET | `/articles` | Published articles with `readingMinutes`; filters `subject` or `subjects` (comma-separated), `gsPaper`, `q` (text search), `from`, `to` |
 | GET | `/articles/:id/related` | Up to 4 recent articles on the same subjects, most similar first |
 | GET | `/articles/:idOrSlug` | Article detail with sources, corrections and any retraction notice |

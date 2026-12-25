@@ -13,11 +13,16 @@ const config = require('../../config');
  * feedbackPrompt: the app's occasional "How useful is Unbound Daily?" popup for
  *   signed-in users, shown after reading an article at most once every
  *   `intervalDays` days, until `until` (an ISO date; null for no end date).
+ *
+ * examDates: upcoming exam dates for the app's countdown, e.g.
+ *   [{ exam: 'upsc', name: 'UPSC Prelims 2027', nameHi: 'यूपीएससी प्रारंभिक परीक्षा 2027', date: '2027-05-23' }]
+ *   Empty until an admin adds them (official dates change, so none are built in).
  */
 // The default applies until an admin changes the setting in the admin panel.
 const DEFAULTS = {
   autoPublish: config.pipeline.autoPublishDefault,
   feedbackPrompt: { enabled: false, intervalDays: 3, until: null },
+  examDates: [],
 };
 
 const settingSchema = new mongoose.Schema(
@@ -56,4 +61,12 @@ function feedbackPromptForApp(fp, now = new Date()) {
   return { active, intervalDays: p.intervalDays };
 }
 
-module.exports = { Setting, DEFAULTS, getSettings, getSetting, updateSettings, feedbackPromptForApp };
+/** Exam dates still to come (today counts), soonest first. `today` is YYYY-MM-DD in the app timezone. */
+function upcomingExamDates(list, today) {
+  return (Array.isArray(list) ? list : [])
+    .filter((e) => e && e.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(({ exam, name, nameHi, date }) => ({ exam, name, nameHi: nameHi || '', date }));
+}
+
+module.exports = { Setting, DEFAULTS, getSettings, getSetting, updateSettings, feedbackPromptForApp, upcomingExamDates };

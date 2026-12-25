@@ -134,6 +134,7 @@ function RootStack() {
           <Stack.Screen name="account/password" options={{ title: t('titles.password') }} />
           <Stack.Screen name="account/delete" options={{ title: t('titles.delete') }} />
           <Stack.Screen name="briefing" options={{ title: t('titles.briefing') }} />
+          <Stack.Screen name="recap" options={{ title: t('titles.recap') }} />
           <Stack.Screen name="account/notifications" options={{ title: t('titles.notifications') }} />
           <Stack.Screen name="account/suggest" options={{ title: t('titles.suggest') }} />
         </Stack>
