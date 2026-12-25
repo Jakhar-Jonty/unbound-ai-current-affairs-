@@ -18,7 +18,7 @@ export default function MockCard() {
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
       <Ionicons name="ribbon" size={18} color={c.accent} />
-      <T variant="caption" color="textSecondary">{t('mock.label')}</T>
+      <T variant="caption" numberOfLines={1} color="textSecondary">{t('mock.label')}</T>
     </View>
   );
   if (error) {

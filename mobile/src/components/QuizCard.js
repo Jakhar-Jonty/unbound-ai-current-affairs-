@@ -83,7 +83,7 @@ export default function TodayQuizCard({ compact = false }) {
       <>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.accent }} />
-          <T variant="caption" color={c.onInverse}>{t('quizCard.label')}</T>
+          <T variant="caption" color={c.onInverse} numberOfLines={1}>{t('quizCard.label')}</T>
         </View>
         <T variant="title" color={c.onInverse} style={{ marginTop: spacing.sm }}>
           {done ? t('quizCard.scored', { score: done.score, total: done.total }) : t('quizCard.fromNews', { n: data.quiz.questionCount })}

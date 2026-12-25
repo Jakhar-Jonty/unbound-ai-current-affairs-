@@ -18,7 +18,7 @@ export default function StreakBadge({ compact }) {
       style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: c.accentSoft, alignSelf: 'flex-start' }}
     >
       <Ionicons name="flame" size={16} color={c.accent} />
-      <T variant="small" style={{ fontWeight: '700' }}>{compact ? n : t('streak.days', { n })}</T>
+      <T variant="small" style={{ fontWeight: '700' }} numberOfLines={1}>{compact ? n : t('streak.days', { n })}</T>
     </View>
   );
 }

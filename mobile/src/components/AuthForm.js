@@ -39,7 +39,7 @@ export default function AuthForm({ mode }) {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
         <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ alignSelf: 'flex-end', padding: spacing.sm }}>
-          <T variant="heading">{t('common.close')}</T>
+          <T variant="heading" numberOfLines={1}>{t('common.close')}</T>
         </Pressable>
         <T variant="display" style={{ marginTop: spacing.lg }}>{isRegister ? t('auth.createTitle') : t('auth.welcomeBack')}</T>
         <T color="textSecondary" style={{ marginTop: spacing.sm }}>
@@ -50,7 +50,7 @@ export default function AuthForm({ mode }) {
         <Field label={t('auth.email')} value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
         <Field label={t('auth.password')} value={password} onChangeText={setPassword} secureTextEntry autoComplete={isRegister ? 'new-password' : 'current-password'} textContentType={isRegister ? 'newPassword' : 'password'} onSubmitEditing={submit} />
         {!isRegister ? (
-          <T variant="small" accessibilityRole="link" onPress={() => router.push(email ? `/forgot?email=${encodeURIComponent(email.trim())}` : '/forgot')} style={{ marginTop: spacing.md, alignSelf: 'flex-end', textDecorationLine: 'underline' }}>
+          <T variant="small" numberOfLines={1} accessibilityRole="link" onPress={() => router.push(email ? `/forgot?email=${encodeURIComponent(email.trim())}` : '/forgot')} style={{ marginTop: spacing.md, alignSelf: 'flex-end', textDecorationLine: 'underline' }}>
             {t('auth.forgot')}
           </T>
         ) : null}

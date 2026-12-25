@@ -122,7 +122,8 @@ export function ErrorView({ error, onRetry }) {
 export function SectionTitle({ children, right }) {
   return (
     <View style={s.sectionRow}>
-      <T variant="caption" color="textSecondary">{String(children).toUpperCase()}</T>
+      {/* flex: 1 because Android measures bold Hindi too narrow and drops the last word. */}
+      <T variant="caption" color="textSecondary" style={{ flex: 1 }}>{String(children).toUpperCase()}</T>
       {right}
     </View>
   );

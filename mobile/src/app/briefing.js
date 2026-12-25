@@ -98,14 +98,14 @@ function AudioBriefing({ data, onFail }) {
       <T color="textSecondary">{t('brief.introAudio')}</T>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.lg }}>
         <LanguageSwitch />
-        <T variant="small" color="textSecondary">{t('brief.minutes', { n: data.minutes })}</T>
+        <T variant="small" color="textSecondary" numberOfLines={1}>{t('brief.minutes', { n: data.minutes })}</T>
       </View>
 
       <Card style={{ marginTop: spacing.lg, backgroundColor: c.inverse, borderColor: c.inverse, alignItems: 'center', paddingVertical: spacing.xl }}>
-        <T variant="caption" color={c.onInverse} style={{ opacity: 0.8 }}>
+        <T variant="caption" color={c.onInverse} style={{ alignSelf: 'stretch', textAlign: 'center', opacity: 0.8 }}>
           {storyIndex ? t('brief.storyOf', { i: storyIndex, n: data.items.length }) : t('titles.briefing').toUpperCase()}
         </T>
-        <T variant="heading" color={c.onInverse} style={{ marginTop: spacing.sm, textAlign: 'center', minHeight: 54 }} numberOfLines={3}>
+        <T variant="heading" color={c.onInverse} style={{ alignSelf: 'stretch', marginTop: spacing.sm, textAlign: 'center', minHeight: 54 }} numberOfLines={3}>
           {status.isLoaded ? title : t('brief.loading')}
         </T>
 
@@ -221,7 +221,7 @@ function SpeechBriefing({ data, audioFailed }) {
       <T color="textSecondary">{t('brief.intro')}</T>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.lg }}>
         <LanguageSwitch />
-        {parts.length ? <T variant="small" color="textSecondary">{t('brief.minutes', { n: data.minutes })}</T> : null}
+        {parts.length ? <T variant="small" color="textSecondary" numberOfLines={1}>{t('brief.minutes', { n: data.minutes })}</T> : null}
       </View>
       {audioFailed ? (
         <Card style={{ marginTop: spacing.lg, backgroundColor: c.accentSoft, borderColor: 'transparent' }}>
@@ -239,10 +239,10 @@ function SpeechBriefing({ data, audioFailed }) {
       ) : (
         <>
           <Card style={{ marginTop: spacing.lg, backgroundColor: c.inverse, borderColor: c.inverse, alignItems: 'center', paddingVertical: spacing.xl }}>
-            <T variant="caption" color={c.onInverse} style={{ opacity: 0.8 }}>
+            <T variant="caption" color={c.onInverse} style={{ alignSelf: 'stretch', textAlign: 'center', opacity: 0.8 }}>
               {storyIndex ? t('brief.storyOf', { i: storyIndex, n: data.items.length }) : t('titles.briefing').toUpperCase()}
             </T>
-            <T variant="heading" color={c.onInverse} style={{ marginTop: spacing.sm, textAlign: 'center' }} numberOfLines={3}>
+            <T variant="heading" color={c.onInverse} style={{ alignSelf: 'stretch', marginTop: spacing.sm, textAlign: 'center' }} numberOfLines={3}>
               {parts[current]?.title || t('brief.introPart')}
             </T>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xl, marginTop: spacing.lg }}>

@@ -29,7 +29,7 @@ function MustKnow() {
   return (
     <View accessibilityLabel={t('art.mustKnow')} style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill, borderWidth: 1, borderColor: c.text }}>
       <Ionicons name="star" size={9} color={c.text} />
-      <T variant="caption" style={{ fontWeight: '800' }}>{t('art.mustKnow').toUpperCase()}</T>
+      <T numberOfLines={1} variant="caption" style={{ fontWeight: '800' }}>{t('art.mustKnow').toUpperCase()}</T>
     </View>
   );
 }
@@ -82,7 +82,7 @@ export default function ArticleCard({ article, featured }) {
         {/* Orange text is unreadable on the ivory card used in dark mode, so the label is a pill. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: c.accent, marginBottom: spacing.md }}>
           <Ionicons name="flash" size={11} color={c.onAccent} />
-          <T variant="caption" color={c.onAccent} style={{ fontWeight: '800' }}>{t('today.topStory').toUpperCase()}</T>
+          <T numberOfLines={1} variant="caption" color={c.onAccent} style={{ fontWeight: '800' }}>{t('today.topStory').toUpperCase()}</T>
         </View>
         <ArticleMeta article={article} onDark />
         <T variant="title" color={c.onInverse} style={{ marginTop: spacing.md }}>{article.title}</T>
