@@ -121,7 +121,12 @@ Push notifications go only to users with the app installed, in their language (`
 
 ### Audio briefing
 
-`GET /briefing/today` (Premium) returns a short script: an intro, up to six recent stories (title, summary and three key points each) and an outro. The app reads it with the phone's own text-to-speech, so there are no audio files to produce or host. In Hindi, only articles with published Hindi are included.
+The `briefing-audio` job (hourly, from 6 AM IST) builds each day's briefing once per language:
+
+1. **Script:** the AI writes it like a radio presenter, using the six most important stories of the last 36 hours. An intro previews the headlines; each story says what happened, why it matters for the exam and one fact to remember; the recap repeats three facts and points to the quiz. If the AI output fails the checks (word counts, every story present, Hindi in Devanagari), the plain title-summary-points script is used.
+2. **Voice:** with `GEMINI_API_KEY` set, Gemini speech (`BRIEFING_TTS_MODEL`, voices `BRIEFING_VOICE_EN` and `BRIEFING_VOICE_HI`) voices each part. The parts are joined into one MP3 (48 kbps, about 2 MB for five minutes) in `BRIEFING_AUDIO_DIR` (default `data/briefings`), with the start time of each story. Failed audio is retried up to three times; files older than `BRIEFING_KEEP_DAYS` (7) are deleted.
+
+`GET /briefing/today` (Premium) returns the script and, when voiced, `audio` with a signed MP3 link (valid 6 hours) and story start times. The app plays the MP3 with a seek bar, story chapters and speed control. Without audio (no key, not built yet, or the file fails to load), the phone's own text-to-speech reads the script. Hindi includes only articles with published Hindi; before noon the job waits for at least three. Set `BRIEFING_TTS=off` to keep only the improved script.
 
 ### Free and Premium
 
@@ -268,7 +273,8 @@ All endpoints are under `/api/v1`. Authenticated endpoints take `Authorization: 
 | POST | `/quizzes/:id/check` | Guests: grade answers without saving (same result shape, `id: null`); rate-limited per IP |
 | GET | `/quizzes/mock/current` | The latest weekly mock (no questions until started) |
 | POST | `/quizzes/:id/start` | Start a mock test: starts the timer and returns the questions |
-| GET | `/briefing/today` | Premium: today's audio briefing script (`?lang=hi`) |
+| GET | `/briefing/today` | Premium: today's audio briefing script, plus a signed MP3 link when voiced (`?lang=hi`) |
+| GET | `/briefing/audio/:file` | The briefing MP3, by the signed link from `/briefing/today` (range requests supported) |
 | POST | `/quizzes/:id/attempts` | `{ answers: [{ questionId, selectedIndex \| null, timeMs? }], durationMs? }` → result with explanations. One attempt per quiz |
 | GET | `/attempts/:id` | Your result, with explanations and any corrections made since |
 | GET | `/me/attempts` | Your attempt history |

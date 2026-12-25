@@ -40,6 +40,18 @@ const config = {
     model: process.env.AI_MODEL || '',
     maxOutputTokens: int('AI_MAX_OUTPUT_TOKENS', 16000),
   },
+  // Daily audio briefing: an AI-written script, voiced once a day per language and
+  // saved as MP3. BRIEFING_TTS=off keeps the phone's own voice (script still improves).
+  briefing: {
+    tts: process.env.BRIEFING_TTS || (process.env.GEMINI_API_KEY ? 'gemini' : 'off'),
+    ttsModel: process.env.BRIEFING_TTS_MODEL || 'gemini-3.8-flash-tts',
+    voices: { en: process.env.BRIEFING_VOICE_EN || 'Kore', hi: process.env.BRIEFING_VOICE_HI || 'Kore' },
+    dir: process.env.BRIEFING_AUDIO_DIR || require('node:path').join(__dirname, '..', 'data', 'briefings'),
+    keepDays: int('BRIEFING_KEEP_DAYS', 7),
+    // Hourly; builds each language once a day from 6 AM IST.
+    cron: process.env.CRON_BRIEFING || '25 * * * *',
+    fromHour: int('BRIEFING_FROM_HOUR', 6),
+  },
   pipeline: {
     batchSize: int('PIPELINE_BATCH_SIZE', 10),
     concurrency: int('PIPELINE_CONCURRENCY', 2),

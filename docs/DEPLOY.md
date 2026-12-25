@@ -176,6 +176,16 @@ To deploy by hand instead: `cd /srv/unbound && ./scripts/deploy.sh` as `deploy`.
 
 **Changes to `deploy/nginx.conf`** aren't applied automatically: run the setup script again, or copy the file to `/etc/nginx/sites-available/unbound` and `sudo nginx -t && sudo systemctl reload nginx`.
 
+## Audio briefing (natural voice)
+
+The worker writes each day's briefing script and, if `GEMINI_API_KEY` is set in `.env`, voices it with Gemini once a day in English and in Hindi. The MP3s are kept for 7 days in `data/briefings` inside the app folder (about 2 MB per file) and survive deploys. To build today's briefing now instead of waiting for the next hour:
+
+```bash
+npm run job -- briefing-audio
+```
+
+Check the result in `pm2 logs ca-worker`. A result of `audio` means it was voiced; `script` means there's no key, so the app uses the phone's voice with the new script.
+
 ## Story importance (after updating to this version)
 
 The worker now rates older articles that have no importance yet (`score-recent`, hourly, last 14 days, 60 per run) and hides those rated 1–2 from the app. To do it straight away instead of waiting:

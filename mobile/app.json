@@ -3,7 +3,7 @@
     "name": "Unbound Daily",
     "slug": "unbound-daily",
     "scheme": "unbounddaily",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -64,6 +64,14 @@
             "image": "./assets/splash-icon-dark.png",
             "backgroundColor": "#151515"
           }
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
         }
       ],
       "./plugins/withOptionalScreenFeatures"
