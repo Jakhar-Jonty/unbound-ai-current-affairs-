@@ -44,9 +44,9 @@ export function ExamCountdown({ exams }) {
       {days > 1 ? (
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
           <T variant="heading" style={{ fontWeight: '800' }}>{days}</T>
-          <T variant="small" color="textSecondary">{lang === 'hi' ? 'दिन बाकी' : 'days to go'}</T>
+          <T variant="small" color="textSecondary" numberOfLines={1}>{lang === 'hi' ? 'दिन बाकी' : 'days to go'}</T>
         </View>
-      ) : <T variant="small" style={{ fontWeight: '700' }}>{line}</T>}
+      ) : <T variant="small" style={{ fontWeight: '700' }} numberOfLines={1}>{line}</T>}
     </View>
   );
 }
@@ -88,7 +88,7 @@ export function TodayFacts({ exams }) {
             >
               <View>
                 <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: c.accent }}>
-                  <T variant="caption" color={c.onAccent} style={{ fontWeight: '800' }}>{t('facts.of', { i: i + 1, n: facts.length })}</T>
+                  <T variant="caption" color={c.onAccent} style={{ fontWeight: '800' }} numberOfLines={1}>{t('facts.of', { i: i + 1, n: facts.length })}</T>
                 </View>
                 <T variant="heading" color={c.onInverse} style={{ marginTop: spacing.sm, lineHeight: 26 }}>{f.text}</T>
               </View>

@@ -33,8 +33,8 @@ export default function LegalLinks({ consent, style }) {
   }
   return (
     <View style={[{ flexDirection: 'row', justifyContent: 'center', gap: spacing.lg, marginTop: spacing.md }, style]}>
-      <T variant="caption" color="textSecondary"><Link k="privacy">{t('legal.privacy')}</Link></T>
-      <T variant="caption" color="textSecondary"><Link k="terms">{t('legal.terms')}</Link></T>
+      <T variant="caption" color="textSecondary" numberOfLines={1}><Link k="privacy">{t('legal.privacy')}</Link></T>
+      <T variant="caption" color="textSecondary" numberOfLines={1}><Link k="terms">{t('legal.terms')}</Link></T>
     </View>
   );
 }

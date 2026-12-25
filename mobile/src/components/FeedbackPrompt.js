@@ -119,7 +119,7 @@ export default function FeedbackPrompt() {
                 {error ? <T variant="small" color="incorrect" style={{ marginTop: spacing.sm }}>{error}</T> : null}
                 <Button title={t('fb.send')} onPress={send} loading={busy} disabled={!rating} style={{ marginTop: spacing.lg }} />
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.md }}>
-                  <T variant="small" accessibilityRole="button" onPress={close} style={{ padding: spacing.xs, fontWeight: '600' }}>{t('common.notNow')}</T>
+                  <T variant="small" numberOfLines={1} accessibilityRole="button" onPress={close} style={{ padding: spacing.xs, fontWeight: '600' }}>{t('common.notNow')}</T>
                   <T variant="small" color="textSecondary" accessibilityRole="button" onPress={() => { optOutOfPrompt(); close(); }} style={{ padding: spacing.xs }}>{t('fp.never')}</T>
                 </View>
               </>

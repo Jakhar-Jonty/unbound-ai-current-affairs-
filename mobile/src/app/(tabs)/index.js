@@ -78,7 +78,7 @@ function FeedSwitch({ value, onChange, hasSubjects }) {
         onPress={() => { tap(); onChange(key); }}
         style={{ paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: on ? c.inverse : 'transparent' }}
       >
-        <T variant="small" style={{ fontWeight: '700', color: on ? c.onInverse : c.textSecondary }}>{label}</T>
+        <T variant="small" style={{ fontWeight: '700', color: on ? c.onInverse : c.textSecondary }} numberOfLines={1}>{label}</T>
       </Pressable>
     );
   };
@@ -92,7 +92,7 @@ function FeedSwitch({ value, onChange, hasSubjects }) {
       </View>
       {value === 'foryou' ? (
         <Pressable onPress={() => router.push('/account/subjects')} accessibilityRole="button" hitSlop={8}>
-          <T variant="small" style={{ textDecorationLine: 'underline' }}>{hasSubjects ? t('today.editSubjects') : t('today.pickSubjects')}</T>
+          <T variant="small" style={{ textDecorationLine: 'underline' }} numberOfLines={1}>{hasSubjects ? t('today.editSubjects') : t('today.pickSubjects')}</T>
         </Pressable>
       ) : null}
     </View>
