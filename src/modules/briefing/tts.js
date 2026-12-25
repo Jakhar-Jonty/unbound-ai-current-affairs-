@@ -11,6 +11,36 @@ const STYLE = {
   hi: 'Read this in a warm, clear Hindi news presenter voice (like Akashvani), at a calm, steady pace:',
 };
 
+/**
+ * Speech bytes to { pcm, sampleRate }. Gemini returns either raw 16-bit PCM or a WAV
+ * file, which also carries a header and a trailing C2PA (AI label) chunk. Only the
+ * WAV's "data" chunk is sound: playing the rest is a burst of loud noise.
+ */
+function decodeAudio(buf, mimeType = '') {
+  let sampleRate = Number((String(mimeType).match(/rate=(\d+)/) || [])[1]) || 24000;
+  let data = buf;
+  if (buf.length >= 12 && buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WAVE') {
+    data = null;
+    for (let at = 12; at + 8 <= buf.length && !data;) {
+      const id = buf.toString('latin1', at, at + 4);
+      const size = buf.readUInt32LE(at + 4);
+      const body = at + 8;
+      if (id === 'fmt ') {
+        const [format, channels, bits] = [buf.readUInt16LE(body), buf.readUInt16LE(body + 2), buf.readUInt16LE(body + 14)];
+        if (format !== 1 || channels !== 1 || bits !== 16) throw new Error(`Unsupported WAV (format ${format}, ${channels} channels, ${bits}-bit)`);
+        sampleRate = buf.readUInt32LE(body + 4);
+      } else if (id === 'data') data = buf.subarray(body, Math.min(buf.length, body + size));
+      at = body + size + (size % 2);
+    }
+    if (!data) throw new Error('WAV has no audio data');
+  } else if (/wav|mpeg|mp3|ogg|opus|aac|flac/i.test(mimeType)) {
+    throw new Error(`Unsupported audio type ${mimeType}`);
+  }
+  const even = data.length - (data.length % 2);
+  const pcm = new Int16Array(data.buffer.slice(data.byteOffset, data.byteOffset + even));
+  return { pcm, sampleRate };
+}
+
 /** Gemini speech generation (GEMINI_API_KEY). Returns 16-bit mono PCM. */
 function createGeminiTts({ model = config.briefing.ttsModel, voices = config.briefing.voices, client } = {}) {
   let ai = client;
@@ -33,11 +63,7 @@ function createGeminiTts({ model = config.briefing.ttsModel, voices = config.bri
       });
       const part = response.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
       if (!part) throw new Error(`No audio returned (${response.candidates?.[0]?.finishReason || 'unknown reason'})`);
-      const mime = part.inlineData.mimeType || '';
-      const sampleRate = Number((mime.match(/rate=(\d+)/) || [])[1]) || 24000;
-      const buf = Buffer.from(part.inlineData.data, 'base64');
-      const pcm = new Int16Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length - (buf.length % 2)));
-      return { pcm, sampleRate };
+      return decodeAudio(Buffer.from(part.inlineData.data, 'base64'), part.inlineData.mimeType);
     },
   };
 }
@@ -83,4 +109,4 @@ async function encodeMp3(pcm, sampleRate, kbps = 48) {
   return Buffer.concat(chunks);
 }
 
-module.exports = { createGeminiTts, createTts, joinParts, resample, encodeMp3 };
+module.exports = { decodeAudio, createGeminiTts, createTts, joinParts, resample, encodeMp3 };
